@@ -59,7 +59,7 @@ function inkColour() {
  * Built as plain rgba(), since older browsers (like OBS's) can't use color-mix() on a canvas.
  */
 function faded(colour: string, alpha: number) {
-  const [r = 0, g = 0, b = 0] = colour.match(/d+(.d+)?/g)?.map(Number) ?? [];
+  const [r = 0, g = 0, b = 0] = colour.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 

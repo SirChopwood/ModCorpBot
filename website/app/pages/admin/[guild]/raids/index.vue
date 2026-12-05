@@ -1,0 +1,236 @@
+<script setup lang="ts">
+/** The server's raids: create, start, cancel, export and import them, and see recent runs. */
+definePageMeta({ middleware: 'auth' });
+
+const guildId = useRoute().params.guild as string;
+
+const { data, error, refresh } = await useFetch(`/api/admin/guilds/${guildId}/raids`);
+const { message, busy, run } = useAction(refresh);
+
+type RaidRun = NonNullable<typeof data.value>['runs'][number];
+
+/** Where a raid's editor lives. */
+const editorPath = (raidId: number) => `/admin/${guildId}/raids/${raidId}`;
+
+// ───── Creating ─────
+
+const newName = ref('');
+
+/** A tiny starter raid, so the editor opens on something that already saves. */
+function starterRaid(name: string) {
+  return {
+    name,
+    description: '',
+    data: {
+      intro: 'A dark tower rises from the mist. Gather your party.',
+      ending: 'The tower falls silent. Well fought, adventurers.',
+      encounters: [{
+        title: 'The Gate',
+        intro: 'A stone golem blocks the gate.',
+        ending: 'The golem crumbles.',
+        boss: 'hp',
+        bossLabel: 'Stone Golem',
+        rounds: [{
+          name: 'Round 1',
+          opening: 'The golem raises its fists. What do you do?',
+          preResult: 'The dust settles…',
+          postResult: 'The golem staggers.',
+          options: [
+            {
+              label: 'Strike its legs',
+              emoji: '⚔️',
+              kind: 'check',
+              characteristic: 'strength',
+              difficulty: 12,
+              selection: 'You ready your weapon.',
+              pass: 'A crack runs up its leg!',
+              fail: 'Your blow glances off.',
+            },
+            {
+              label: 'Look for a weak spot',
+              emoji: '🔍',
+              kind: 'check',
+              characteristic: 'perception',
+              difficulty: 10,
+              selection: 'You study the golem.',
+              pass: 'You spot a glowing rune.',
+              fail: 'Nothing stands out.',
+            },
+          ],
+        }],
+      }],
+    },
+  };
+}
+
+const create = () => run(async () => {
+  const raid = await $fetch(`/api/admin/guilds/${guildId}/raids`, {
+    method: 'POST',
+    body: starterRaid(newName.value),
+  });
+
+  await navigateTo(editorPath(raid!.id));
+});
+
+// ───── Running ─────
+
+/** Asks the bot to do something with raids. */
+const sendToBot = (type: string, payload: Record<string, unknown>) => $fetch(
+  `/api/admin/guilds/${guildId}/actions`,
+  { method: 'POST', body: { type, payload } },
+);
+
+const start = (contentId: number) => run(
+  () => sendToBot('raids.start', { contentId }),
+  'Sent to the bot. The raid starts in Discord within a few seconds.',
+);
+
+function cancel(raidId: number) {
+  // Asked before run(), so saying no does not show the success message.
+  const sure = confirm('Cancel this raid? Nobody earns points from it.');
+  if (!sure) return;
+
+  run(
+    () => sendToBot('raids.cancel', { raidId }),
+    'Sent to the bot. The raid is cancelled within a few seconds.',
+  );
+}
+
+// ───── Import and export ─────
+
+const importText = ref('');
+
+/** Reads a chosen file into the text box, so it can be checked before importing. */
+async function onImportFile(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (file) importText.value = await file.text();
+}
+
+const importRaid = () => run(async () => {
+  const body = parseRaidFile(importText.value);
+  const raid = await $fetch(`/api/admin/guilds/${guildId}/raids`, { method: 'POST', body });
+
+  importText.value = '';
+  await navigateTo(editorPath(raid!.id));
+});
+
+const exportRaid = (id: number) => run(async () => {
+  const raid = await $fetch(`/api/admin/raids/${id}`);
+  downloadRaid(raid);
+});
+
+// ───── Showing runs ─────
+
+/** The name of the raid a run played, from the list above. */
+function raidName(contentId: number | null) {
+  const raid = data.value?.raids.find((r) => r.id === contentId);
+  return raid?.name ?? 'Deleted raid';
+}
+
+/** How many checks a finished run's players passed in total, or null if it has no results. */
+function totalPasses(raidRun: RaidRun) {
+  if (!raidRun.results) return null;
+
+  const results = raidRun.results as { totalPasses?: number };
+  return results.totalPasses ?? 0;
+}
+
+function when(at: string | Date | null) {
+  return at ? new Date(at).toLocaleString() : '';
+}
+</script>
+
+<template>
+  <section>
+    <p><NuxtLink :to="`/admin/${guildId}`">← Server</NuxtLink></p>
+    <h1>Raids</h1>
+
+    <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
+    <p v-if="message" role="status">{{ message }}</p>
+
+    <template v-if="data">
+      <p>
+        <NuxtLink :to="`/admin/${guildId}/raid-classes`">Classes</NuxtLink>
+        · Players pick a class when a raid starts.
+      </p>
+
+      <p v-if="!data.hasCompetition">
+        Raids are played as a team event, so start a competition before running one.
+      </p>
+
+      <!-- ───── Raids ───── -->
+      <h2>Your raids</h2>
+
+      <p v-if="!data.raids.length">No raids yet.</p>
+
+      <table v-else>
+        <thead>
+          <tr>
+            <th>Raid</th>
+            <th>Last edited</th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr v-for="r in data.raids" :key="r.id">
+            <td>
+              <NuxtLink :to="editorPath(r.id)">{{ r.name }}</NuxtLink>
+              <small v-if="r.description"><br>{{ r.description }}</small>
+            </td>
+
+            <td>{{ when(r.updatedAt) }}</td>
+
+            <td>
+              <button type="button" :disabled="busy || !data.hasCompetition" @click="start(r.id)">
+                Start in Discord
+              </button>
+              <button type="button" :disabled="busy" @click="exportRaid(r.id)">Export</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <form @submit.prevent="create">
+        <label for="raid-name">New raid</label>
+        <input id="raid-name" v-model="newName" required maxlength="80" placeholder="Name">
+        <button type="submit" :disabled="busy">Create</button>
+      </form>
+
+      <!-- ───── Import ───── -->
+      <h2>Import a raid</h2>
+      <p>A <code>.raid.json</code> file from Export. It is added as a new raid.</p>
+
+      <form @submit.prevent="importRaid">
+        <label for="raid-file">Raid file</label>
+        <input id="raid-file" type="file" accept=".json,application/json" @change="onImportFile">
+
+        <label for="raid-json">or paste it</label>
+        <textarea id="raid-json" v-model="importText" rows="6" />
+
+        <button type="submit" :disabled="busy || !importText">Import</button>
+      </form>
+
+      <OverlayMessage :guild-id="guildId" />
+
+      <!-- ───── Recent runs ───── -->
+      <h2>Recent runs</h2>
+
+      <p v-if="!data.runs.length">No raids have been run yet.</p>
+
+      <ul v-else>
+        <li v-for="raidRun in data.runs" :key="raidRun.id">
+          {{ raidName(raidRun.contentId) }}: {{ raidRun.status }}, {{ when(raidRun.createdAt) }}
+
+          <template v-if="totalPasses(raidRun) !== null">
+            · {{ totalPasses(raidRun) }} successful actions
+          </template>
+
+          <button v-if="raidRun.status === 'running'" type="button" :disabled="busy" @click="cancel(raidRun.id)">
+            Cancel raid
+          </button>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>

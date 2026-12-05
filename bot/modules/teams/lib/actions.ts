@@ -16,6 +16,17 @@ interface Action {
 
 const log = createLoggerFor('actions');
 
+/** Actions other modules handle, such as 'raids.start'. The handler returns a short result message. */
+const extraHandlers = new Map<string, (guildId: string, payload: Record<string, unknown>) => Promise<string>>();
+
+export function registerActionHandler(type: string, handler: (guildId: string, payload: Record<string, unknown>) => Promise<string>) {
+  extraHandlers.set(type, handler);
+}
+
+export function unregisterActionHandler(type: string) {
+  extraHandlers.delete(type);
+}
+
 let ctx: ModuleContext | null = null;
 let busy = false;
 /** A change arrived while a poll was running, so poll again once it finishes. */
@@ -45,7 +56,7 @@ async function poll() {
 
   try {
     const queued = await api.get<Action[]>('/actions');
-    const actions = queued.filter((a) => a.type.startsWith('teams.'));
+    const actions = queued.filter((a) => a.type.startsWith('teams.') || extraHandlers.has(a.type));
 
     for (const a of actions) {
       let status: 'done' | 'failed' = 'done';
@@ -98,6 +109,9 @@ export async function postBoard(guildId: string, kind: 'board' | 'leaderboard', 
 }
 
 async function handle(a: Action): Promise<string> {
+  const extra = extraHandlers.get(a.type);
+  if (extra) return extra(a.guildId, a.payload);
+
   switch (a.type) {
     case 'teams.board':
       return postBoard(a.guildId, 'board');
@@ -107,7 +121,11 @@ async function handle(a: Action): Promise<string> {
 
     case 'teams.event': {
       const type = typeof a.payload.type === 'string' ? a.payload.type : undefined;
-      const r = await startEvent(a.guildId, { type });
+
+      // "Run now" on a content row sends the entry's id.
+      const contentId = Number(a.payload.contentId) || undefined;
+
+      const r = await startEvent(a.guildId, { type, contentId });
       if (!r.ok) throw new Error(r.reason);
       return __('Started %1.', r.type);
     }

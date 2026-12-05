@@ -75,7 +75,7 @@ export interface TeamInput {
   imageSmall?: string | null;
 }
 
-function parseColour(c: number | string | undefined) {
+export function parseColour(c: number | string | undefined) {
   if (c === undefined) return undefined;
 
   const n = typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16);

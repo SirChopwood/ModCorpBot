@@ -22,6 +22,27 @@
       "when": 1796478117020,
       "tag": "0002_content_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796483564479,
+      "tag": "0003_raids",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796486189193,
+      "tag": "0004_class_image",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796489511463,
+      "tag": "0005_overlay_banners",
+      "breakpoints": true
     }
   ]
 }

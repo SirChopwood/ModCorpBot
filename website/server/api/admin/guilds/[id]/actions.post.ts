@@ -6,6 +6,8 @@ const ACTIONS: Record<string, string> = {
   'teams.board': TEAMS_MANAGE,
   'teams.event': TEAMS_MANAGE,
   'teams.leaderboard': TEAMS_MANAGE,
+  'raids.start': RAIDS_MANAGE,
+  'raids.cancel': RAIDS_MANAGE,
 };
 
 export default defineEventHandler(async (event) => {

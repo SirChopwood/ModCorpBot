@@ -5,6 +5,7 @@
   "description": "Root launcher for the Pterodactyl egg. The bot and website keep their own package.json files.",
   "scripts": {
     "postinstall": "npm --prefix bot install --omit=dev",
-    "start": "node index.js"
+    "start": "node index.js",
+    "build": "npm --prefix bot run build"
   }
 }

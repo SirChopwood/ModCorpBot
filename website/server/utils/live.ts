@@ -46,4 +46,5 @@ export async function publishLive(event: H3Event, topic: string, message: Record
 
 export const topics = {
   competition: (id: number) => `competition:${id}`,
+  raid: (competitionId: number) => `raid:${competitionId}`,
 };

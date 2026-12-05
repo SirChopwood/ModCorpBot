@@ -1,21 +1,70 @@
 <script setup lang="ts">
 /** OBS Browser Source. Transparent background, no site chrome, updates live. */
+import type { RaidOverlay } from '~~/server/database/raid-types';
+
 const route = useRoute();
 const token = route.params.token as string;
 
 const { data, error, refresh } = await useFetch(`/api/overlay/${token}`);
 
+/** The raid overlay's state, from the page data or a live message. Missing means hidden. */
+const asRaidOverlay = (value: unknown) => (value as RaidOverlay | null | undefined) ?? null;
+
 const teams = ref(data.value?.teams ?? []);
 const graph = ref(data.value?.graph ?? null);
+const raid = ref<RaidOverlay | null>(asRaidOverlay(data.value?.raid));
 
 /** After a reconnect, reload everything to catch up on updates missed while offline. */
 async function resync() {
   await refresh();
+
   teams.value = data.value?.teams ?? [];
   graph.value = data.value?.graph ?? null;
+  raid.value = asRaidOverlay(data.value?.raid);
 }
 
-useLiveScores(() => data.value?.topic, teams, graph, resync);
+const isRaid = computed(() => data.value?.type === 'raid');
+
+// Score and graph overlays follow the competition's scores; a raid overlay follows the raid.
+useLiveScores(() => (isRaid.value ? null : data.value?.topic), teams, graph, resync);
+
+useLive(
+  () => (isRaid.value ? data.value?.topic : null),
+  (msg) => {
+    if (msg.type === 'raid') raid.value = asRaidOverlay(msg.overlay);
+  },
+  resync,
+);
+
+// ───── Raid overlay ─────
+
+/** The current time, ticking, for the timer and for hiding things on time. */
+const now = ref(Date.now());
+let ticker: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+  now.value = Date.now();
+  ticker = setInterval(() => (now.value = Date.now()), 250);
+});
+
+onBeforeUnmount(() => clearInterval(ticker));
+
+/** Whether a time (ms) has been reached. Missing or null: never. */
+const reached = (at: number | null | undefined) => !!at && now.value >= at;
+
+/**
+ * The raid overlay shows while there is something to show: a running raid or an on-screen message.
+ * Farewells ("Raid Ending") carry a time to hide at, so it lingers a few seconds and then fades out.
+ */
+const raidVisible = computed(() => !!raid.value && !reached(raid.value.hideAt));
+
+/** "Raid Starting" shows for a few seconds; other announcements stay until replaced. */
+const announcement = computed(() => {
+  const message = raid.value?.message;
+  if (!message?.announcement || reached(message.announcementUntil)) return '';
+
+  return message.announcement;
+});
 
 useHead({ bodyAttrs: { class: 'overlay' }, title: 'Overlay' });
 
@@ -47,6 +96,15 @@ const teamImage = (t: { imageLarge?: string | null; imageSmall?: string | null }
         :height="300"
         :font-size="16"
       />
+
+      <Transition v-else-if="isRaid" name="fade">
+        <RaidOverlayView
+          v-if="raidVisible && raid"
+          :overlay="raid"
+          :now="now"
+          :announcement="announcement"
+        />
+      </Transition>
     </template>
   </div>
 </template>
@@ -59,4 +117,8 @@ body.overlay { background: transparent; margin: 0; }
 .scores li { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-left: 4px solid var(--team); background: rgb(0 0 0 / 0.45); border-radius: 4px; }
 .scores img { width: 36px; height: 36px; object-fit: contain; }
 .scores .points { font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 8px; }
+
+/* Raid parts fade in and out rather than popping. */
+.fade-enter-active, .fade-leave-active { transition: opacity 0.6s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

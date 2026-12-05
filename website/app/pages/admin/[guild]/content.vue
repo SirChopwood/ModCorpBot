@@ -52,6 +52,12 @@ const remove = (id: number) => run(
   'Deleted.',
 );
 
+/** Starts an event with this entry now, through the bot (it picks it up within a few seconds). */
+const runNow = (id: number) => run(
+  () => $fetch(`/api/admin/guilds/${guildId}/actions`, { method: 'POST', body: { type: 'teams.event', payload: { contentId: id } } }),
+  'Sent to the bot. The event starts in Discord within a few seconds.',
+);
+
 type ImportResult = { added: number; skipped: number; errors: string[] };
 
 const importRows = (source: { csv: string } | { sheet: string }) => run(
@@ -171,7 +177,10 @@ async function onCsvFile(e: Event) {
               <td>{{ c.uses }}</td>
               <td :title="`${c.answered} answers`">{{ c.successRate === null ? '–' : `${c.successRate}%` }}</td>
               <td>{{ lastUsed(c.lastUsedAt) }}</td>
-              <td><button type="button" @click="remove(c.id)">Delete</button></td>
+              <td>
+                <button type="button" :disabled="busy" @click="runNow(c.id)">Run now</button>
+                <button type="button" :disabled="busy" @click="remove(c.id)">Delete</button>
+              </td>
             </tr>
           </tbody>
         </table>

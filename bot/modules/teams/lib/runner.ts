@@ -28,6 +28,8 @@ interface Post {
   channelId: string;
   messageId: string;
   teamId: number | null;
+  /** The team's colour for its channel's messages. Missing on the shared channel and older events. */
+  colour?: number | null;
 }
 
 interface Active {
@@ -70,6 +72,55 @@ export function stopRunner() {
   ctx = null;
 }
 
+// ───────────── Long events ─────────────
+
+/**
+ * Long events, such as raids, run their own steps in another module. They share the runner's rules:
+ * one event per server at a time, the scheduler waits while they run, /event cancel stops them,
+ * and they resume after a restart.
+ */
+export interface LongEventHandle {
+  label: string;
+  cancel(): Promise<void>;
+}
+
+export interface LongEventType {
+  name: string;
+  /** Picks a saved run back up after a restart. Return false if it cannot continue, and it is cancelled. */
+  resume(run: Run, guildId: string): Promise<boolean>;
+}
+
+const longTypes = new Map<string, LongEventType>();
+const longRunning = new Map<string, LongEventHandle>();
+
+/** Lets a module's long event resume after a restart. */
+export function registerLongEventType(type: LongEventType) {
+  longTypes.set(type.name, type);
+}
+
+/** Called from the module's teardown. */
+export function unregisterLongEventType(name: string) {
+  longTypes.delete(name);
+}
+
+/** True while any event, quick or long, is running in the server. */
+export function isBusy(guildId: string) {
+  return byGuild.has(guildId) || longRunning.has(guildId);
+}
+
+/** Takes the server's event slot for a long event. False if something is already running. */
+export function claimLongEvent(guildId: string, handle: LongEventHandle) {
+  if (isBusy(guildId)) return false;
+
+  longRunning.set(guildId, handle);
+  return true;
+}
+
+/** Frees the server's event slot, if this handle still holds it. */
+export function releaseLongEvent(guildId: string, handle: LongEventHandle) {
+  if (longRunning.get(guildId) === handle) longRunning.delete(guildId);
+}
+
 export function runningIn(guildId: string) {
   const id = byGuild.get(guildId);
   return id ? active.get(id) : undefined;
@@ -96,9 +147,17 @@ export type StartResult = { ok: true; runId: number; type: string } | { ok: fals
 
 const fail = (reason: string): StartResult => ({ ok: false, reason });
 
-export async function startEvent(guildId: string, opts: { type?: string; channelId?: string } = {}): Promise<StartResult> {
+/** What to start: a type (or a random one), or one particular entry; and where. */
+export interface StartOptions {
+  type?: string;
+  /** A particular entry, from "Run now" on the website. Its type comes with it. */
+  contentId?: number;
+  channelId?: string;
+}
+
+export async function startEvent(guildId: string, opts: StartOptions = {}): Promise<StartResult> {
   if (!ctx) return fail(__('The teams module is not running.'));
-  if (byGuild.has(guildId)) return fail(__('An event is already running.'));
+  if (isBusy(guildId)) return fail(__('An event is already running.'));
 
   // Claim the guild straight away, so two starts at once cannot both run (or both use up content).
   byGuild.set(guildId, -1);
@@ -112,7 +171,7 @@ export async function startEvent(guildId: string, opts: { type?: string; channel
   }
 }
 
-async function prepareAndPost(guildId: string, opts: { type?: string; channelId?: string }): Promise<StartResult> {
+async function prepareAndPost(guildId: string, opts: StartOptions): Promise<StartResult> {
   const { competition, teams } = await teamsApi.competition(guildId);
   if (!competition) return fail(__('There is no active competition.'));
   if (!teams.length) return fail(__('The competition has no teams yet.'));
@@ -123,7 +182,8 @@ async function prepareAndPost(guildId: string, opts: { type?: string; channelId?
     return fail(__('Give each team a channel (with /team edit or on the website), or set an event channel in the Teams settings.'));
   }
 
-  const picked = await pickContent(guildId, opts.type);
+  const picked = opts.contentId ? await pickEntry(guildId, opts.contentId) : await pickContent(guildId, opts.type);
+  if (picked && 'error' in picked) return fail(picked.error);
   if (!picked) {
     return fail(opts.type
       ? __('There is no content for that event type yet. Add some on the website.')
@@ -145,7 +205,7 @@ async function prepareAndPost(guildId: string, opts: { type?: string; channelId?
     state: { content: snapshot, prep, posts: [] },
   });
 
-  const posts = await postEverywhere(run.id, channels, announceView(type, opensAt));
+  const posts = await postEverywhere(run.id, channels, (colour) => announceView(type, opensAt, colour));
   if (!posts.length) {
     await teamsApi.updateRun(run.id, { status: 'cancelled' });
     return fail(__('The bot could not post in any event channel. Check its permissions there.'));
@@ -163,16 +223,16 @@ async function prepareAndPost(guildId: string, opts: { type?: string; channelId?
 
 /** Where to post: the given channel only, or each team's own channel plus the event channel for teams without one. */
 async function eventChannels(teams: Team[], eventChannel: string, only?: string) {
-  const targets: { channelId: string; teamId: number | null }[] = [];
+  const targets: { channelId: string; teamId: number | null; colour: number | null }[] = [];
 
   if (only) {
-    targets.push({ channelId: only, teamId: null });
+    targets.push({ channelId: only, teamId: null, colour: null });
   } else {
     for (const team of teams) {
-      if (team.channelId) targets.push({ channelId: team.channelId, teamId: team.id });
+      if (team.channelId) targets.push({ channelId: team.channelId, teamId: team.id, colour: team.colour });
     }
     const someTeamHasNoChannel = teams.some((t) => !t.channelId);
-    if (someTeamHasNoChannel && eventChannel) targets.push({ channelId: eventChannel, teamId: null });
+    if (someTeamHasNoChannel && eventChannel) targets.push({ channelId: eventChannel, teamId: null, colour: null });
   }
 
   const resolved = await Promise.all(targets.map(async (t) => ({ ...t, channel: await sendableChannel(client(), t.channelId) })));
@@ -198,11 +258,27 @@ async function pickContent(guildId: string, typeName?: string) {
   return null;
 }
 
+/** One particular entry, or a reason it can't run. */
+async function pickEntry(guildId: string, contentId: number) {
+  try {
+    const content = await teamsApi.claimContent(guildId, contentId);
+
+    const type = eventType(content.type);
+    if (!type) return { error: __('That entry\'s event type is not loaded.') };
+
+    return { type, content };
+  } catch (error) {
+    const gone = error instanceof ApiError && error.status === 404;
+    if (gone) return { error: __('That entry no longer exists.') };
+    throw error;
+  }
+}
+
 /** Sends the announcement to every channel. A channel that fails is logged and skipped. */
-async function postEverywhere(runId: number, channels: Awaited<ReturnType<typeof eventChannels>>, view: Container) {
+async function postEverywhere(runId: number, channels: Awaited<ReturnType<typeof eventChannels>>, view: (colour: number | null) => Container) {
   const sent = await Promise.allSettled(channels.map(async (t) => {
-    const message = await t.channel!.send({ components: [view], flags: MessageFlags.IsComponentsV2 });
-    const post: Post = { channelId: t.channelId, messageId: message.id, teamId: t.teamId };
+    const message = await t.channel!.send({ components: [view(t.colour)], flags: MessageFlags.IsComponentsV2 });
+    const post: Post = { channelId: t.channelId, messageId: message.id, teamId: t.teamId, colour: t.colour };
     return post;
   }));
 
@@ -246,7 +322,7 @@ async function open(a: Active) {
 
   try {
     a.run = await teamsApi.updateRun(a.run.id, { status: 'open' });
-    await editAll(a, () => openView(a));
+    await editAll(a, (post) => openView(a, post.colour));
     if (stillActive(a)) schedule(a);
   } catch (error) {
     if (isPermanent(error)) {
@@ -269,7 +345,7 @@ async function close(a: Active) {
 
     const { results, teams } = await teamsApi.finish(a.run.id, a.content.reward, a.type.mode);
     forget(a);
-    await editAll(a, (post) => resultsView(a, results, teams, post.teamId));
+    await editAll(a, (post) => resultsView(a, results, teams, post));
 
     log.action(`Event #${a.run.id} finished: ${results.correct}/${results.answered} correct`);
   } catch (error) {
@@ -287,6 +363,17 @@ async function close(a: Active) {
 
 /** Ends a run without scoring it. */
 export async function cancelEvent(guildId: string) {
+  const long = longRunning.get(guildId);
+  if (long) {
+    // The slot is freed even if cancelling fails part-way, so the server is never stuck "busy".
+    try {
+      await long.cancel();
+    } finally {
+      releaseLongEvent(guildId, long);
+    }
+    return true;
+  }
+
   const a = runningIn(guildId);
   if (!a) return false;
 
@@ -301,6 +388,20 @@ async function resume() {
 
   for (const { run, guildId } of runs) {
     if (active.has(run.id) || !client().guilds.cache.has(guildId)) continue;
+
+    // Long events resume themselves.
+    const long = longTypes.get(run.type);
+    if (long) {
+      const resumed = await long.resume(run, guildId).catch((error) => {
+        log.error(`Could not resume ${run.type} #${run.id}`, { error });
+        return false;
+      });
+      if (!resumed) {
+        log.warn(`Cancelling ${run.type} #${run.id}: it cannot be resumed`);
+        await teamsApi.updateRun(run.id, { status: 'cancelled' });
+      }
+      continue;
+    }
 
     const state = run.state as {
       content?: Content;
@@ -391,19 +492,23 @@ export async function submitAnswer(interaction: ButtonInteraction | ModalSubmitI
 
 // ───────────── Views ─────────────
 
-function announceView(type: EventType, opensAt: number) {
+/** colour: the team's, in a team channel. Leaving it out uses the standard event colour. */
+function announceView(type: EventType, opensAt: number, colour?: number | null) {
   const startsIn = `<t:${unix(opensAt)}:R>`;
   return build('board', {
     title: `⚡ ${type.label}`,
     body: `${type.description}\n${__('Starts %1. Get ready!', startsIn)}`,
+    colour: colour ?? undefined,
   });
 }
 
-function openView(a: Active) {
+/** The open event with its answer buttons. colour: as for announceView. */
+function openView(a: Active, colour?: number | null) {
   const closesIn = `<t:${unix(a.closesAt)}:R>`;
   const c = build('board', {
     title: `⚡ ${a.type.label}`,
     body: `${a.type.prompt(a.content, a.prep)}\n-# ${__('Closes %1 · %2 points', closesIn, String(a.content.reward))}`,
+    colour: colour ?? undefined,
   });
 
   const image = a.type.image?.(a.content, a.prep);
@@ -443,11 +548,11 @@ function answerButtons(a: Active): ButtonBuilder[] {
  * Results for one channel: how many players got it right overall, and this team's points.
  * The answer and other teams' points stay hidden.
  */
-function resultsView(a: Active, results: RunResults, teams: Team[], teamId: number | null) {
+function resultsView(a: Active, results: RunResults, teams: Team[], post: Post) {
   const percent = results.answered ? Math.round((results.correct / results.answered) * 100) : 0;
   const lines = [__('%1 answered · %2% correct', String(results.answered), String(percent))];
 
-  const team = teams.find((t) => t.id === teamId);
+  const team = teams.find((t) => t.id === post.teamId);
   if (team) {
     const earned = results.byTeam[team.id] ?? 0;
     lines.push(__('%1 earned **%2** points.', team.name, String(earned)));
@@ -463,7 +568,7 @@ function resultsView(a: Active, results: RunResults, teams: Team[], teamId: numb
   const c = build('board', {
     title: `⚡ ${a.type.label}: ${__('results')}`,
     body: lines.join('\n'),
-    colour: team?.colour,
+    colour: team?.colour ?? post.colour ?? undefined,
   });
   addCredit(c, a);
   return c;

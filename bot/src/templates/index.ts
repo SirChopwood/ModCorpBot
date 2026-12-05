@@ -106,6 +106,19 @@ export function buttonRow(buttons: TemplateButton[]) {
   return row;
 }
 
+/**
+ * Discord rejects a text block that is empty once trimmed, or over 4000 characters, and fails
+ * the whole message. So blank text becomes '' (and is skipped), and long text is cut short.
+ */
+function fit(text: string, max = 4000) {
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return trimmed;
+
+  // Don't cut an emoji (or other two-part character) in half.
+  const cut = trimmed.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
+  return `${cut}…`;
+}
+
 function progressBar(value: number, max: number, width = 12) {
   const ratio = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
   const filled = Math.round(ratio * width);
@@ -123,9 +136,9 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
 
   // Header: an optional "### title" line above the body text.
   const title = o.title ?? (name === 'error' ? __('Something went wrong') : undefined);
-  const header = [title ? `### ${title}` : '', o.body ?? '']
+  const header = fit([title ? `### ${title}` : '', o.body?.trim() ?? '']
     .filter(Boolean)
-    .join('\n');
+    .join('\n'));
 
   const thumbnail = name === 'card' ? (opts as Templates['card']).thumbnail : undefined;
 
@@ -167,7 +180,7 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
   }
 
   if (o.fields?.length) {
-    const text = o.fields.map((f) => `**${f.name}**\n${f.value}`).join('\n');
+    const text = fit(o.fields.map((f) => `**${f.name}**\n${f.value}`).join('\n'));
 
     c.addSeparatorComponents((s) => s);
     c.addTextDisplayComponents((t) => t.setContent(text));
@@ -190,7 +203,7 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
     footer = `${prefix}${__('Reference')}: \`${reference}\``;
   }
 
-  if (footer) c.addTextDisplayComponents((t) => t.setContent(`-# ${footer}`));
+  if (footer?.trim()) c.addTextDisplayComponents((t) => t.setContent(fit(`-# ${footer}`)));
 
   // Discord allows five buttons per row.
   for (let i = 0; i < buttons.length; i += 5) {

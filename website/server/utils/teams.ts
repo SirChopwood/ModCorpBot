@@ -282,6 +282,20 @@ export async function nextContent(db: DB, guildId: string, type: string) {
   return pick;
 }
 
+/** One particular entry, for "Run now" on the website. Marked as used, like nextContent's pick. */
+export async function claimContent(db: DB, guildId: string, id: number) {
+  const pick = await db.query.eventContent.findFirst({
+    where: and(eq(schema.eventContent.id, id), eq(schema.eventContent.guildId, guildId)),
+  });
+  if (!pick) return null;
+
+  await db.update(schema.eventContent)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(schema.eventContent.id, pick.id));
+
+  return pick;
+}
+
 /**
  * Scores a finished quick event. 'share': each team earns the reward scaled by the share of its
  * members who answered correctly. 'first': the first correct answer earns the full reward for its team.

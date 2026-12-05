@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 export const OVERLAY_TYPES = {
   score: { label: 'Team scores', needsCompetition: true, options: ['layout'] },
   graph: { label: 'Points graph', needsCompetition: true, options: ['minutes'] },
+  raid: { label: 'Raid (boss bar, messages, timer)', needsCompetition: true, options: [] },
 } as const;
 
 export type OverlayType = keyof typeof OVERLAY_TYPES;

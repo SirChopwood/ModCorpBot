@@ -109,14 +109,19 @@ function releaseFolderClaims(owner: string) {
   }
 }
 
-/** Folder names under modules/ that contain a module.ts. */
+/** A module's definition file: module.ts in source, module.js once built. */
+function moduleFile(dir: string): string | undefined {
+  return ['module.ts', 'module.js'].map((f) => join(dir, f)).find((f) => existsSync(f));
+}
+
+/** Folder names under modules/ that contain a module.ts (or module.js). */
 function discover(): Map<string, string> {
   const found = new Map<string, string>();
   if (!existsSync(MODULES_DIR)) return found;
 
   for (const entry of readdirSync(MODULES_DIR)) {
     const dir = join(MODULES_DIR, entry);
-    const isModule = statSync(dir).isDirectory() && existsSync(join(dir, 'module.ts'));
+    const isModule = statSync(dir).isDirectory() && !!moduleFile(dir);
 
     if (isModule) found.set(entry, dir);
   }
@@ -164,7 +169,7 @@ export async function loadAll(discordClient: Client) {
   // Read every module.ts first, so dependencies can be ordered before anything loads.
   for (const [folder, dir] of dirs) {
     try {
-      const def = (await importDefault(join(dir, 'module.ts'), false)) as ModuleDefinition | undefined;
+      const def = (await importDefault(moduleFile(dir)!, false)) as ModuleDefinition | undefined;
       if (!def?.name) throw new Error('module.ts must export default defineModule({ name, description })');
 
       defs.set(def.name, def);
@@ -377,7 +382,7 @@ export async function reloadModule(name: string): Promise<{ ok: boolean; error?:
   await unloadModule(name);
 
   try {
-    const def = (await importDefault(join(dir, 'module.ts'), true)) as ModuleDefinition;
+    const def = (await importDefault(moduleFile(dir)!, true)) as ModuleDefinition;
     const ok = await loadModule(def, dir, true);
     await syncCommands();
 

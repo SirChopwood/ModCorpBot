@@ -111,6 +111,10 @@ export const teamsApi = {
   nextContent: (guildId: string, type: string) =>
     api.get<Content>(`/guilds/${guildId}/content/${encodeURIComponent(type)}/next`),
 
+  /** One particular entry, chosen with "Run now" on the website. */
+  claimContent: (guildId: string, contentId: number) =>
+    api.post<Content>(`/guilds/${guildId}/content-item/${contentId}/claim`, {}),
+
   lastRun: (guildId: string) =>
     api.get<{ startedAt: number | null }>(`/guilds/${guildId}/last-run`),
 

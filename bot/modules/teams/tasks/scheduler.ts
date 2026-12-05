@@ -1,6 +1,6 @@
 import { defineTask, isEnabledFor, type ModuleContext } from '../../../src/sdk.ts';
 import { teamsApi } from '../lib/client.ts';
-import { runningIn, startEvent } from '../lib/runner.ts';
+import { isBusy, startEvent } from '../lib/runner.ts';
 
 /**
  * Starts events automatically: every N minutes plus a random delay of up to M minutes,
@@ -23,7 +23,8 @@ async function checkGuild(ctx: ModuleContext, guildId: string) {
     if (competition) nextAt.delete(competition.id);
     return;
   }
-  if (runningIn(guildId)) return;
+  // Wait while anything runs, including a long event such as a raid.
+  if (isBusy(guildId)) return;
 
   // First check since starting: continue from the last event rather than starting one straight away.
   if (!nextAt.has(competition.id)) {

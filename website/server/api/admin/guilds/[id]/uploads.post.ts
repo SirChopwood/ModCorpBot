@@ -1,4 +1,4 @@
-/** Image upload for team art, achievement and item icons. Stored in R2, served from /uploads/<key>. */
+/** Image upload for team art, achievement and item icons, and raid class images. Stored in R2, served from /uploads/<key>. */
 const TYPES: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event);
 
   const allowed = await Promise.all(
-    [TEAMS_MANAGE, PROFILE_MANAGE].map((k) => hasPermission(event, user, guildId, k)),
+    [TEAMS_MANAGE, PROFILE_MANAGE, RAIDS_MANAGE].map((k) => hasPermission(event, user, guildId, k)),
   );
   if (!allowed.some(Boolean)) throw createError({ statusCode: 403, message: 'You cannot upload images in this server' });
 

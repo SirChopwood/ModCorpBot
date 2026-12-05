@@ -1,0 +1,1 @@
+ALTER TABLE `raid_classes` ADD `image` text;

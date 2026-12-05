@@ -1,4 +1,5 @@
 import { integer, primaryKey, sqliteTable, text, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+import type { Modifiers, RaidData, RaidOverlay, RaidScoring, RaidSnapshot, RaidStatus, RaidTimings } from './raid-types';
 
 // Column names, types, defaults and indexes here must match the SQL migrations: change them only
 // through `npm run db:generate`.
@@ -249,6 +250,91 @@ export const participation = sqliteTable('participation', {
   refId: text('ref_id').notNull(),
   createdAt: createdAt(),
 }, (t) => [index('participation_user').on(t.userId)]);
+
+// ───────────────────────────── Raids ─────────────────────────────
+
+/** Raid classes, per server. The seven defaults are added the first time a server's classes are opened. */
+export const raidClasses = sqliteTable('raid_classes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  guildId: text('guild_id').notNull(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  colour: integer('colour').notNull().default(0x5865f2),
+  icon: text('icon').notNull().default(''),
+  /** An image URL or an uploaded file's key, shown instead of the emoji where Discord allows. */
+  image: text('image'),
+  modifiers: text('modifiers', { mode: 'json' }).$type<Modifiers>().notNull(),
+  sort: integer('sort').notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [index('raid_classes_guild').on(t.guildId)]);
+
+/** A message the website puts on a server's raid overlays while no raid is running. */
+export const overlayBanners = sqliteTable('overlay_banners', {
+  guildId: text('guild_id').primaryKey(),
+  title: text('title').notNull().default(''),
+  subtitle: text('subtitle').notNull().default(''),
+  /** When it hides itself (ms since 1970), or null to stay until cleared. */
+  hideAt: integer('hide_at'),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(now),
+});
+
+/** A raid as written in the website editor: encounters, rounds and options, plus timings and scoring. */
+export const raidContent = sqliteTable('raid_content', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  guildId: text('guild_id').notNull(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  data: text('data', { mode: 'json' }).$type<RaidData>().notNull(),
+  timings: text('timings', { mode: 'json' }).$type<RaidTimings>().notNull(),
+  scoring: text('scoring', { mode: 'json' }).$type<RaidScoring>().notNull(),
+  createdBy: text('created_by'),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(now),
+}, (t) => [index('raid_content_guild').on(t.guildId)]);
+
+/** One run of a raid. Its progress is saved after every step, so a restart resumes mid-encounter. */
+export const raids = sqliteTable('raids', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  guildId: text('guild_id').notNull(),
+  competitionId: integer('competition_id').notNull(),
+  eventRunId: integer('event_run_id').notNull(),
+  contentId: integer('content_id'),
+  status: text('status').$type<RaidStatus>().notNull().default('running'),
+  snapshot: text('snapshot', { mode: 'json' }).$type<RaidSnapshot>().notNull(),
+  /** The bot's progress: phase, encounter, round, deadline and message ids. */
+  state: text('state', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  overlay: text('overlay', { mode: 'json' }).$type<RaidOverlay | null>(),
+  results: text('results', { mode: 'json' }).$type<Record<string, unknown>>(),
+  startedBy: text('started_by'),
+  createdAt: createdAt(),
+  finishedAt: integer('finished_at', { mode: 'timestamp' }),
+}, (t) => [
+  index('raids_competition').on(t.competitionId),
+  uniqueIndex('raids_event_run').on(t.eventRunId),
+]);
+
+/** Who is playing a raid, for which team, as which class. */
+export const raidPlayers = sqliteTable('raid_players', {
+  raidId: integer('raid_id').notNull(),
+  userId: text('user_id').notNull(),
+  teamId: integer('team_id').notNull(),
+  classId: integer('class_id').notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.raidId, t.userId] })]);
+
+/** Each player's choice in each round, and its roll once the round resolves. */
+export const raidRounds = sqliteTable('raid_rounds', {
+  raidId: integer('raid_id').notNull(),
+  encounter: integer('encounter').notNull(),
+  round: integer('round').notNull(),
+  userId: text('user_id').notNull(),
+  teamId: integer('team_id').notNull(),
+  option: integer('option').notNull(),
+  roll: integer('roll'),
+  total: integer('total'),
+  passed: integer('passed', { mode: 'boolean' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.raidId, t.encounter, t.round, t.userId] })]);
 
 // ───────────────────────────── Overlays ─────────────────────────────
 

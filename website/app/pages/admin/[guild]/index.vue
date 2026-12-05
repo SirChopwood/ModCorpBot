@@ -46,6 +46,7 @@ const setPack = (pack: string) => run(
         <NuxtLink v-if="data.can.permissions" :to="`/admin/${guildId}/permissions`">Permissions</NuxtLink>
         · <NuxtLink :to="`/admin/${guildId}/teams`">Teams</NuxtLink>
         · <NuxtLink :to="`/admin/${guildId}/profiles`">Achievements and items</NuxtLink>
+        · <NuxtLink :to="`/admin/${guildId}/raids`">Raids</NuxtLink>
         · <NuxtLink :to="`/admin/${guildId}/overlays`">Overlay links</NuxtLink>
       </p>
       <p v-if="message" role="status">{{ message }}</p>
