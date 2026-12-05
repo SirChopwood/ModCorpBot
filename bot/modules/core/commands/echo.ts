@@ -13,7 +13,13 @@ export default defineCommand({
     const channel = interaction.options.getChannel('channel', true, [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
     const body = interaction.options.getString('message', true).replace(/\\n/g, '\n');
     const title = interaction.options.getString('title') ?? undefined;
-    await send(channel, 'info', { title, body });
+
+    if (title) {
+      await send(channel, 'info', { title, body });
+    } else {
+      await channel.send(body);
+    }
+
     await reply(interaction, 'success', { body: __('Posted in %1.', `<#${channel.id}>`) }, { ephemeral: true });
   },
 });
