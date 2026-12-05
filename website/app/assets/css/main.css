@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/*
+  Theme tokens live here. Pages are delivered unstyled on purpose:
+  the owner adds the design, and only this file and the markup classes change.
+*/
+@theme {
+  --font-sans: system-ui, sans-serif;
+}

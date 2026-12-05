@@ -1,0 +1,27 @@
+{
+  // Cloudflare Worker for the website. Create the resources once, then paste their IDs below:
+  //   npx wrangler d1 create modcorpbot
+  //   npx wrangler kv namespace create CACHE
+  //   npx wrangler r2 bucket create modcorpbot-uploads
+  // Secrets: npx wrangler secret put NUXT_BOT_API_KEY (and the others in .dev.vars.example)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "modcorpbot",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".output/public", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "modcorpbot",
+      "database_id": "REPLACE_WITH_D1_ID",
+      "migrations_dir": "server/database/migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "REPLACE_WITH_KV_ID" }],
+  "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "modcorpbot-uploads" }]
+
+  // Durable Objects (live scores, RRM queues, raid overlays) are added with the Teams block.
+}

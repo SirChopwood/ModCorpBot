@@ -1,0 +1,33 @@
+{
+  "name": "modcorpbot-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --no-tui",
+    "build": "nuxt build",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "drizzle-orm": "^0.45.4",
+    "nuxt": "^4.7.1",
+    "nuxt-auth-utils": "^0.6.2",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "drizzle-kit": "^0.31.11",
+    "nitro-cloudflare-dev": "^0.2.2",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.14",
+    "wrangler": "^4.171.0"
+  }
+}

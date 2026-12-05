@@ -1,0 +1,12 @@
+# Local secrets for `npm run dev`. Copy to .dev.vars. In production, set each with `npx wrangler secret put NAME`.
+# Seals sign-in cookies. Generate with: openssl rand -base64 32
+NUXT_APP_SECRET=
+NUXT_BOT_API_KEY=same-value-as-the-bot-API_KEY
+NUXT_DISCORD_BOT_TOKEN=
+NUXT_OWNER_DISCORD_IDS=
+
+# OAuth redirect URLs to register: https://<your-domain>/auth/discord and https://<your-domain>/auth/twitch
+NUXT_OAUTH_DISCORD_CLIENT_ID=
+NUXT_OAUTH_DISCORD_CLIENT_SECRET=
+NUXT_OAUTH_TWITCH_CLIENT_ID=
+NUXT_OAUTH_TWITCH_CLIENT_SECRET=
