@@ -21,12 +21,12 @@ export interface Profile {
   eventsPlayed: number;
 }
 
-const RARITY: Record<string, string> = {
-  common: '⚪',
-  uncommon: '🟢',
-  rare: '🔵',
-  epic: '🟣',
-  legendary: '🟠',
+const RARITY: Record<string, () => string> = {
+  common: () => __('Common'),
+  uncommon: () => __('Uncommon'),
+  rare: () => __('Rare'),
+  epic: () => __('Epic'),
+  legendary: () => __('Legendary'),
 };
 
 const SHOWN_POINTS = 3;
@@ -37,9 +37,10 @@ const SHOWN_ITEMS = 6;
 const emoji = (icon: string | null) => (icon && !icon.startsWith('http') ? `${icon} ` : '');
 
 function itemLabel(item: Profile['items'][number]) {
-  const rarity = RARITY[item.rarity] ?? '';
+  const rarity = RARITY[item.rarity]?.();
   const qty = item.qty > 1 ? ` ×${item.qty}` : '';
-  return `${rarity}${emoji(item.icon)}${item.name}${qty}`;
+  const suffix = rarity ? ` (${rarity})` : '';
+  return `${emoji(item.icon)}${item.name}${qty}${suffix}`;
 }
 
 export async function profileCard(target: User, guildId: string | null) {

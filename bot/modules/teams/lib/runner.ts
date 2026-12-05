@@ -482,7 +482,7 @@ export async function submitAnswer(interaction: ButtonInteraction | ModalSubmitI
 
   // In a race the first correct answer ends the event, so there is nothing left to keep secret.
   if (a.type.mode === 'first' && correct) {
-    await reply(__('You got it first! 🎉'));
+    await reply(__('You got it first!'));
     void close(a);
     return;
   }
@@ -496,7 +496,7 @@ export async function submitAnswer(interaction: ButtonInteraction | ModalSubmitI
 function announceView(type: EventType, opensAt: number, colour?: number | null) {
   const startsIn = `<t:${unix(opensAt)}:R>`;
   return build('board', {
-    title: `⚡ ${type.label}`,
+    title: type.label,
     body: `${type.description}\n${__('Starts %1. Get ready!', startsIn)}`,
     colour: colour ?? undefined,
   });
@@ -506,7 +506,7 @@ function announceView(type: EventType, opensAt: number, colour?: number | null) 
 function openView(a: Active, colour?: number | null) {
   const closesIn = `<t:${unix(a.closesAt)}:R>`;
   const c = build('board', {
-    title: `⚡ ${a.type.label}`,
+    title: a.type.label,
     body: `${a.type.prompt(a.content, a.prep)}\n-# ${__('Closes %1 · %2 points', closesIn, String(a.content.reward))}`,
     colour: colour ?? undefined,
   });
@@ -566,7 +566,7 @@ function resultsView(a: Active, results: RunResults, teams: Team[], post: Post) 
   }
 
   const c = build('board', {
-    title: `⚡ ${a.type.label}: ${__('results')}`,
+    title: `${a.type.label}: ${__('results')}`,
     body: lines.join('\n'),
     colour: team?.colour ?? post.colour ?? undefined,
   });

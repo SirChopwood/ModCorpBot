@@ -48,10 +48,10 @@ export default defineCommand({
 
     if (sub === 'list') {
       const loadedLines = [...modules.values()].map((m) => {
-        const dot = isEnabledFor(guildId, m.def.name) ? '🟢' : '⚪';
-        return `${dot} **${m.def.name}**: ${m.def.description}`;
+        const state = isEnabledFor(guildId, m.def.name) ? __('enabled') : __('disabled');
+        return `**${m.def.name}** (${state}): ${m.def.description}`;
       });
-      const failedLines = [...failed.entries()].map(([name, why]) => `🔴 **${name}**: ${why}`);
+      const failedLines = [...failed.entries()].map(([name, why]) => `**${name}** (${__('failed')}): ${why}`);
 
       const items = [...loadedLines, ...failedLines];
       return reply(interaction, 'info', { title: __('Modules'), body: items.join('\n') }, { ephemeral: true });

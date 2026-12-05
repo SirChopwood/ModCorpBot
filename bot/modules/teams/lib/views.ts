@@ -25,7 +25,7 @@ export function boardView(competition: Competition, teams: Team[]) {
     body: intro,
     fields: [{ name: __('Standings'), value: standingsLines(teams) }],
     buttons: [
-      { label: __('Join a team'), customId: `teams:join:${competition.id}`, style: 'primary', emoji: '🎯', disabled: !competition.signupsOpen },
+      { label: __('Join a team'), customId: `teams:join:${competition.id}`, style: 'primary', disabled: !competition.signupsOpen },
       { label: __('My team'), customId: `teams:mine:${competition.id}` },
       { label: __('Live scores'), url: siteUrl(`/competition/${competition.id}`) },
     ],

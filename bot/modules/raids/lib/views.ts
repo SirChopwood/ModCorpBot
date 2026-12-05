@@ -83,12 +83,11 @@ export function introView(raidId: number, snapshot: RaidSnapshot, classesClose: 
     __('Pick your class below. The first encounter begins %1.', `<t:${unix(classesClose)}:R>`),
   ].filter(Boolean).join('\n\n');
 
-  const c = build('board', { title: `⚔️ ${snapshot.name}`, body, colour: colour ?? RAID_COLOUR });
+  const c = build('board', { title: snapshot.name, body, colour: colour ?? RAID_COLOUR });
 
   const button = new ButtonBuilder()
     .setCustomId(`raids:pick:${raidId}`)
     .setLabel(__('Pick class'))
-    .setEmoji('🛡️')
     .setStyle(ButtonStyle.Primary);
 
   addRow(c, button);
@@ -287,7 +286,7 @@ export function roundResultsView(
 
 /** A player's own result: their roll against the difficulty, then the option's pass or fail text. */
 export function resultPrivate(option: RaidOption, roll: number | null, total: number | null, passed: boolean) {
-  const outcome = passed ? __('✅ Success!') : __('❌ Failed.');
+  const outcome = passed ? __('Success!') : __('Failed.');
 
   const check = option.kind === 'check' && roll !== null && total !== null
     ? __('You rolled %1 (total %2) against difficulty %3.', String(roll), String(total), String(option.difficulty))
