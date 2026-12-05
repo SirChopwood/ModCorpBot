@@ -33,5 +33,11 @@ export default defineNuxtConfig({
     // NUXT_APP_SECRET seals sign-in cookies (read by nuxt-auth-utils).
   },
 
+  routeRules: {
+    '/overlay/**': {
+      appLayout: "overlay"
+    }
+  },
+
   devtools: { enabled: false },
 });
