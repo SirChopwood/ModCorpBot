@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "chart.js": "^4.6.2",
     "drizzle-orm": "^0.45.4",
     "nuxt": "^4.7.1",
     "nuxt-auth-utils": "^0.6.2",

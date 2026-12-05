@@ -3,16 +3,23 @@ import tailwindcss from '@tailwindcss/vite';
 
 // `nuxt dev` only reads .env, while wrangler and deployed Workers use .dev.vars / secrets.
 // Load .dev.vars in development so one file holds the local secrets for both.
-if (process.env.NODE_ENV !== 'production' && existsSync('.dev.vars')) process.loadEnvFile('.dev.vars');
+if (process.env.NODE_ENV !== 'production' && existsSync('.dev.vars')) {
+  process.loadEnvFile('.dev.vars');
+}
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   modules: ['nuxt-auth-utils', 'nitro-cloudflare-dev'],
+
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
 
-  // Bindings and flags live in wrangler.jsonc.
-  nitro: { preset: 'cloudflare_module' },
+  // Bindings and flags live in wrangler.jsonc. The durable preset adds one Durable Object that
+  // holds live WebSocket connections (score overlays, panels); see server/routes/_ws.ts.
+  nitro: {
+    preset: 'cloudflare_durable',
+    experimental: { websocket: true },
+  },
 
   // Each value can be set with an environment variable, shown on the right (see .dev.vars.example).
   runtimeConfig: {

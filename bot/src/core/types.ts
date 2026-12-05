@@ -49,7 +49,10 @@ export interface ContextCommandDefinition {
   kind: 'context';
   data: CommandData;
   permission?: Permission;
-  execute(interaction: UserContextMenuCommandInteraction | MessageContextMenuCommandInteraction, ctx: ModuleContext): Promise<unknown> | unknown;
+  execute(
+    interaction: UserContextMenuCommandInteraction | MessageContextMenuCommandInteraction,
+    ctx: ModuleContext,
+  ): Promise<unknown> | unknown;
 }
 
 // ---- Folder: buttons/ (buttons and select menus) ----
@@ -59,7 +62,11 @@ export interface ButtonDefinition {
   name: string;
   permission?: Permission;
   allowWhilePaused?: boolean;
-  execute(interaction: ButtonInteraction | AnySelectMenuInteraction, args: string[], ctx: ModuleContext): Promise<unknown> | unknown;
+  execute(
+    interaction: ButtonInteraction | AnySelectMenuInteraction,
+    args: string[],
+    ctx: ModuleContext,
+  ): Promise<unknown> | unknown;
 }
 
 // ---- Folder: modals/ ----
@@ -93,7 +100,11 @@ export interface TaskDefinition {
  * A handler for a sub-folder the core does not know. Another module claims the folder name,
  * for example the Twitch module claims `twitch/`. Called once per file, with the file's default export.
  */
-export type FolderHandler = (file: { module: string; path: string; exported: unknown }) => void | Promise<void>;
+export type FolderHandler = (file: {
+  module: string;
+  path: string;
+  exported: unknown;
+}) => void | Promise<void>;
 
 // ---- module.ts ----
 export interface ModuleDefinition {
@@ -107,11 +118,37 @@ export interface ModuleDefinition {
   teardown?(ctx: ModuleContext): Promise<void> | void;
 }
 
-// Helpers: give each file a typed shape without writing `kind` by hand.
+// ───────────── Define helpers ─────────────
+// Give each file a typed shape without writing `kind` by hand.
+
 export const defineModule = (m: ModuleDefinition) => m;
-export const defineCommand = (c: Omit<CommandDefinition, 'kind'>): CommandDefinition => ({ kind: 'command', ...c });
-export const defineContextCommand = (c: Omit<ContextCommandDefinition, 'kind'>): ContextCommandDefinition => ({ kind: 'context', ...c });
-export const defineButton = (b: Omit<ButtonDefinition, 'kind'>): ButtonDefinition => ({ kind: 'button', ...b });
-export const defineModal = (m: Omit<ModalDefinition, 'kind'>): ModalDefinition => ({ kind: 'modal', ...m });
-export const defineEvent = <E extends keyof ClientEvents>(e: Omit<EventDefinition<E>, 'kind'>): EventDefinition<E> => ({ kind: 'event', ...e });
-export const defineTask = (t: Omit<TaskDefinition, 'kind'>): TaskDefinition => ({ kind: 'task', ...t });
+
+export const defineCommand = (c: Omit<CommandDefinition, 'kind'>): CommandDefinition => ({
+  kind: 'command',
+  ...c,
+});
+
+export const defineContextCommand = (c: Omit<ContextCommandDefinition, 'kind'>): ContextCommandDefinition => ({
+  kind: 'context',
+  ...c,
+});
+
+export const defineButton = (b: Omit<ButtonDefinition, 'kind'>): ButtonDefinition => ({
+  kind: 'button',
+  ...b,
+});
+
+export const defineModal = (m: Omit<ModalDefinition, 'kind'>): ModalDefinition => ({
+  kind: 'modal',
+  ...m,
+});
+
+export const defineEvent = <E extends keyof ClientEvents>(e: Omit<EventDefinition<E>, 'kind'>): EventDefinition<E> => ({
+  kind: 'event',
+  ...e,
+});
+
+export const defineTask = (t: Omit<TaskDefinition, 'kind'>): TaskDefinition => ({
+  kind: 'task',
+  ...t,
+});

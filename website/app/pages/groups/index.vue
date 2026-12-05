@@ -1,18 +1,20 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' });
-const { data: groups, refresh } = await useFetch('/api/groups');
+
+const { data: groups } = await useFetch('/api/groups');
+
 const form = reactive({ name: '', description: '', mode: 'managed' as 'open' | 'managed' });
 const message = ref('');
 
 async function create() {
   message.value = '';
+
   try {
     const group = await $fetch('/api/groups', { method: 'POST', body: form });
     await navigateTo(`/groups/${group!.id}`);
   } catch (e) {
     const err = e as { data?: { message?: string }; message: string };
     message.value = err.data?.message ?? err.message;
-    await refresh();
   }
 }
 </script>
@@ -20,10 +22,21 @@ async function create() {
 <template>
   <section>
     <h1>User groups</h1>
-    <p>Groups are shared lists of people. Modules use them, for example RRM lets a DJ crew run each other's queues, and admins can grant permissions to managed groups.</p>
+    <p>
+      Groups are shared lists of people. Modules use them, for example RRM lets a DJ crew run each other's queues,
+      and admins can grant permissions to managed groups.
+    </p>
 
+    <!-- ───── Your groups ───── -->
     <table>
-      <thead><tr><th>Group</th><th>Mode</th><th>Members</th><th>You</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Group</th>
+          <th>Mode</th>
+          <th>Members</th>
+          <th>You</th>
+        </tr>
+      </thead>
       <tbody>
         <tr v-for="g in groups" :key="g.id">
           <td><NuxtLink :to="`/groups/${g.id}`">{{ g.name }}</NuxtLink></td>
@@ -31,21 +44,27 @@ async function create() {
           <td>{{ g.members }}</td>
           <td>{{ g.myRole ?? '-' }}</td>
         </tr>
-        <tr v-if="!groups?.length"><td colspan="4">No groups yet.</td></tr>
+        <tr v-if="!groups?.length">
+          <td colspan="4">No groups yet.</td>
+        </tr>
       </tbody>
     </table>
 
+    <!-- ───── New group ───── -->
     <h2>New group</h2>
     <form @submit.prevent="create">
       <label for="group-name">Name</label>
       <input id="group-name" v-model="form.name" type="text" required>
+
       <label for="group-desc">Description</label>
       <input id="group-desc" v-model="form.description" type="text">
+
       <label for="group-mode">Mode</label>
       <select id="group-mode" v-model="form.mode">
         <option value="managed">Managed: only managers add people</option>
         <option value="open">Open: any member adds people</option>
       </select>
+
       <button type="submit">Create</button>
       <p v-if="message" role="alert">{{ message }}</p>
     </form>

@@ -15,47 +15,84 @@ const log = createLogger('locale');
 const globalPacks = new Map<string, Map<string, string>>();
 const modulePacks = new Map<string, Map<string, Map<string, string>>>(); // module -> pack -> strings
 
+// ───────────── CSV ─────────────
+
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
   let quoted = false;
+
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
+
     if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ''; }
-    else if (ch === '\n' || ch === '\r') {
+      if (ch === '"' && text[i + 1] === '"') {
+        // A doubled quote inside a quoted field is a literal quote.
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
+
+      row.push(field);
+      field = '';
+
       if (row.some((f) => f !== '')) rows.push(row);
       row = [];
-    } else field += ch;
+    } else {
+      field += ch;
+    }
   }
+
   row.push(field);
   if (row.some((f) => f !== '')) rows.push(row);
+
   return rows;
 }
+
+// ───────────── Loading packs ─────────────
 
 function readPackDir(dir: string) {
   const packs = new Map<string, Map<string, string>>();
   if (!existsSync(dir)) return packs;
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.csv'))) {
+
+  const csvFiles = readdirSync(dir).filter((f) => f.endsWith('.csv'));
+
+  for (const file of csvFiles) {
     const strings = new Map<string, string>();
-    for (const [from, to] of parseCsv(readFileSync(join(dir, file), 'utf8'))) {
+    const rows = parseCsv(readFileSync(join(dir, file), 'utf8'));
+
+    for (const [from, to] of rows) {
       if (from && to !== undefined) strings.set(from, to);
     }
+
     packs.set(basename(file, '.csv'), strings);
   }
+
   return packs;
 }
 
 export function loadGlobalPacks() {
   globalPacks.clear();
-  for (const [name, strings] of readPackDir(join(import.meta.dirname, '..', 'locales'))) globalPacks.set(name, strings);
+
+  const dir = join(import.meta.dirname, '..', 'locales');
+  for (const [name, strings] of readPackDir(dir)) {
+    globalPacks.set(name, strings);
+  }
+
   log.debug(`Global packs: ${[...globalPacks.keys()].join(', ') || 'none'}`);
 }
 
@@ -70,9 +107,15 @@ export function unloadModulePacks(module: string) {
 /** Every pack name found anywhere, for /locale and the website dropdown. */
 export function availablePacks() {
   const names = new Set(globalPacks.keys());
-  for (const packs of modulePacks.values()) for (const name of packs.keys()) names.add(name);
+
+  for (const packs of modulePacks.values()) {
+    for (const name of packs.keys()) names.add(name);
+  }
+
   return [...names].sort();
 }
+
+// ───────────── Translate ─────────────
 
 /**
  * Translate helper. Write plain English; %1, %2 ... are replaced by the extra arguments.
@@ -82,10 +125,15 @@ export function availablePacks() {
 export function __(text: string, ...args: Array<string | number>): string {
   const ctx = runContext.getStore();
   const pack = config.textPack(ctx?.guildId);
+
   let out = text;
   if (pack) {
-    out = (ctx && modulePacks.get(ctx.module)?.get(pack)?.get(text)) ?? globalPacks.get(pack)?.get(text) ?? text;
+    // The module's own pack wins, then the global pack, then the original English.
+    const fromModule = ctx && modulePacks.get(ctx.module)?.get(pack)?.get(text);
+    const fromGlobal = globalPacks.get(pack)?.get(text);
+    out = fromModule ?? fromGlobal ?? text;
   }
+
   return out.replace(/%(\d+)/g, (m, n: string) => {
     const v = args[Number(n) - 1];
     return v === undefined ? m : String(v);

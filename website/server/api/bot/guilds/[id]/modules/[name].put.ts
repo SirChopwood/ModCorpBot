@@ -5,7 +5,9 @@ export default defineEventHandler(async (event) => {
   const module = getRouterParam(event, 'name')!;
   const { enabled } = await readBody<{ enabled: boolean }>(event);
   const db = useDB(event);
+
   await setModuleState(db, guildId, module, { enabled });
   await audit(db, 'bot', enabled ? 'module.enable' : 'module.disable', guildId, { module });
+
   return { ok: true };
 });

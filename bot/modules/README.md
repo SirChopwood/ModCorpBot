@@ -52,6 +52,8 @@ Custom IDs look like `module:name:arg1:arg2`. A button with ID `my-module:vote:4
 
 Use `reply(interaction, template, options)`. Templates: `info`, `success`, `error`, `confirm`, `list`, `card`, `board`, `progress`. For a layout no template covers, build a `ContainerBuilder` yourself and send it with `replyRaw`.
 
+Replies are private (ephemeral) by default. Only something meant as a public display should be public: post it to a channel with `channel.send`, or pass `{ ephemeral: false }`. A handler still busy after 2 seconds is deferred privately, so a button handler that edits its own message with `interaction.update` must do so before any slow work.
+
 ## Text
 
 Wrap every user-facing string in `__('...')`. Seasonal packs replace it by matching the exact English text.

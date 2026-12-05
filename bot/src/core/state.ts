@@ -43,6 +43,8 @@ const CONFIG_DIR = join(import.meta.dirname, '..', '..', 'config');
 const CACHE_FILE = join(CONFIG_DIR, 'config.json');
 const POLL_INTERVAL = 15_000;
 
+type GuildId = string | null | undefined;
+
 /**
  * Holds everything the bot loads from the website: per-server settings, permission rules and user groups.
  * It polls a revision number and reloads when an admin changes something on the site.
@@ -52,6 +54,7 @@ class ConfigState extends EventEmitter {
   data: Bootstrap = { revision: -1, guilds: [], permissions: [], groups: [] };
   loaded = false;
   private timer: NodeJS.Timeout | undefined;
+
   /** Module defaults from each module's config.example.json, used when a server has no saved value. */
   defaults = new Map<string, Record<string, unknown>>();
 
@@ -59,18 +62,26 @@ class ConfigState extends EventEmitter {
     const data = await api.get<Bootstrap>('/bootstrap');
     this.data = data;
     this.loaded = true;
+
+    this.writeCache(data);
+
+    log.info(`Config loaded (revision ${data.revision}, ${data.guilds.length} servers, ${data.permissions.length} rules)`);
+    this.emit('changed');
+  }
+
+  private writeCache(data: Bootstrap) {
     try {
       mkdirSync(CONFIG_DIR, { recursive: true });
       writeFileSync(CACHE_FILE, JSON.stringify(data, null, 2));
+
       // One file per module: its live settings for every server, keyed by server ID.
       for (const name of this.defaults.keys()) {
-        writeFileSync(join(CONFIG_DIR, `${name}.json`), JSON.stringify(this.moduleSettingsAll(name), null, 2));
+        const file = join(CONFIG_DIR, `${name}.json`);
+        writeFileSync(file, JSON.stringify(this.moduleSettingsAll(name), null, 2));
       }
     } catch (error) {
       log.warn('Could not write config cache', { error });
     }
-    log.info(`Config loaded (revision ${data.revision}, ${data.guilds.length} servers, ${data.permissions.length} rules)`);
-    this.emit('changed');
   }
 
   /** Last cached copy, for reference while the API is down. */
@@ -89,6 +100,7 @@ class ConfigState extends EventEmitter {
 
   private async poll() {
     if (api.paused) return;
+
     try {
       const { revision } = await api.get<{ revision: number }>('/revision');
       if (revision !== this.data.revision) await this.load();
@@ -97,26 +109,29 @@ class ConfigState extends EventEmitter {
     }
   }
 
-  guild(guildId: string | null | undefined) {
+  guild(guildId: GuildId) {
     return guildId ? this.data.guilds.find((g) => g.id === guildId) : undefined;
   }
 
-  isModuleEnabled(guildId: string | null | undefined, module: string) {
+  isModuleEnabled(guildId: GuildId, module: string) {
     if (module === 'core') return true;
+
     const state = this.guild(guildId)?.modules[module];
     return state ? state.enabled : true;
   }
 
   /** A module's settings for one server, with defaults filled in. */
-  moduleSettings<T extends Record<string, unknown> = Record<string, unknown>>(guildId: string | null | undefined, module: string): T {
-    return { ...this.defaults.get(module), ...this.guild(guildId)?.modules[module]?.settings } as T;
+  moduleSettings<T extends Record<string, unknown> = Record<string, unknown>>(guildId: GuildId, module: string): T {
+    const saved = this.guild(guildId)?.modules[module]?.settings;
+    return { ...this.defaults.get(module), ...saved } as T;
   }
 
   private moduleSettingsAll(module: string) {
-    return Object.fromEntries(this.data.guilds.map((g) => [g.id, this.moduleSettings(g.id, module)]));
+    const entries = this.data.guilds.map((g) => [g.id, this.moduleSettings(g.id, module)]);
+    return Object.fromEntries(entries);
   }
 
-  textPack(guildId: string | null | undefined) {
+  textPack(guildId: GuildId) {
     return this.guild(guildId)?.textPack ?? null;
   }
 }

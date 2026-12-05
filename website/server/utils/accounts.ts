@@ -30,8 +30,10 @@ export function toSessionUser(row: Row): User {
  */
 export async function signIn(event: H3Event, profile: ProviderProfile): Promise<Row> {
   const db = useDB(event);
-  const idColumn = profile.provider === 'discord' ? schema.users.discordId : schema.users.twitchId;
-  const fields = profile.provider === 'discord'
+  const isDiscord = profile.provider === 'discord';
+
+  const idColumn = isDiscord ? schema.users.discordId : schema.users.twitchId;
+  const fields = isDiscord
     ? { discordId: profile.providerId, discordUsername: profile.login }
     : { twitchId: profile.providerId, twitchLogin: profile.login };
 
@@ -40,21 +42,37 @@ export async function signIn(event: H3Event, profile: ProviderProfile): Promise<
 
   if (session.user) {
     const current = await db.query.users.findFirst({ where: eq(schema.users.id, session.user.id) });
+
     if (current) {
       // The account belonged to another row: move it to the signed-in person.
       if (owner && owner.id !== current.id) {
-        await db.update(schema.users).set(profile.provider === 'discord' ? { discordId: null, discordUsername: null } : { twitchId: null, twitchLogin: null }).where(eq(schema.users.id, owner.id));
+        const unlinked = isDiscord
+          ? { discordId: null, discordUsername: null }
+          : { twitchId: null, twitchLogin: null };
+
+        await db.update(schema.users)
+          .set(unlinked)
+          .where(eq(schema.users.id, owner.id));
       }
-      const [row] = await db.update(schema.users).set({ ...fields, avatar: current.avatar ?? profile.avatar }).where(eq(schema.users.id, current.id)).returning();
+
+      const [row] = await db.update(schema.users)
+        .set({ ...fields, avatar: current.avatar ?? profile.avatar })
+        .where(eq(schema.users.id, current.id))
+        .returning();
       return row!;
     }
   }
 
   if (owner) {
-    const [row] = await db.update(schema.users).set({ ...fields, displayName: profile.displayName, avatar: profile.avatar }).where(eq(schema.users.id, owner.id)).returning();
+    const [row] = await db.update(schema.users)
+      .set({ ...fields, displayName: profile.displayName, avatar: profile.avatar })
+      .where(eq(schema.users.id, owner.id))
+      .returning();
     return row!;
   }
 
-  const [row] = await db.insert(schema.users).values({ ...fields, displayName: profile.displayName, avatar: profile.avatar }).returning();
+  const [row] = await db.insert(schema.users)
+    .values({ ...fields, displayName: profile.displayName, avatar: profile.avatar })
+    .returning();
   return row!;
 }

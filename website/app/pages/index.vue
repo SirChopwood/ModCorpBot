@@ -1,14 +1,17 @@
 <script setup lang="ts">
 const { loggedIn, user } = useUserSession();
 const route = useRoute();
+
+const loginFailed = computed(() => route.query.login === 'failed');
 </script>
 
 <template>
   <section>
     <h1>ModCorpBot</h1>
 
-    <p v-if="route.query.login === 'failed'" role="alert">Sign-in did not work. Please try again.</p>
+    <p v-if="loginFailed" role="alert">Sign-in did not work. Please try again.</p>
 
+    <!-- ───── Signed out ───── -->
     <template v-if="!loggedIn">
       <p>Sign in to manage servers, groups and requests.</p>
       <p>
@@ -18,8 +21,10 @@ const route = useRoute();
       </p>
     </template>
 
+    <!-- ───── Signed in ───── -->
     <template v-else>
       <p>Signed in as {{ user?.displayName }}.</p>
+
       <h2>Linked accounts</h2>
       <ul>
         <li>

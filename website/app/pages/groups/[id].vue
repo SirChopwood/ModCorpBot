@@ -1,14 +1,23 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' });
+
 const route = useRoute();
 const id = route.params.id as string;
 const { user } = useUserSession();
+
 const { data, error, refresh } = await useFetch(`/api/groups/${id}`);
-const add = reactive({ name: '', role: 'member' as 'member' | 'manager' });
+
+type Role = 'member' | 'manager';
+
+const add = reactive({ name: '', role: 'member' as Role });
 const message = ref('');
+
+const selected = (e: Event) => (e.target as HTMLSelectElement).value;
+const isMe = (userId: string) => userId === user.value?.id;
 
 async function call(action: () => Promise<unknown>) {
   message.value = '';
+
   try {
     await action();
     await refresh();
@@ -18,13 +27,26 @@ async function call(action: () => Promise<unknown>) {
   }
 }
 
+// ───── Members ─────
+
 const addMember = () => call(async () => {
   await $fetch(`/api/groups/${id}/members`, { method: 'POST', body: add });
   add.name = '';
 });
-const setRole = (userId: string, role: 'member' | 'manager') => call(() => $fetch(`/api/groups/${id}/members`, { method: 'POST', body: { userId, role } }));
-const remove = (userId: string) => call(() => $fetch(`/api/groups/${id}/members/${userId}`, { method: 'DELETE' }));
-const setMode = (mode: string) => call(() => $fetch(`/api/groups/${id}`, { method: 'PATCH', body: { mode } }));
+
+const setRole = (userId: string, role: Role) => call(
+  () => $fetch(`/api/groups/${id}/members`, { method: 'POST', body: { userId, role } }),
+);
+
+const remove = (userId: string) => call(
+  () => $fetch(`/api/groups/${id}/members/${userId}`, { method: 'DELETE' }),
+);
+
+// ───── Group ─────
+
+const setMode = (mode: string) => call(
+  () => $fetch(`/api/groups/${id}`, { method: 'PATCH', body: { mode } }),
+);
 </script>
 
 <template>
@@ -38,43 +60,61 @@ const setMode = (mode: string) => call(() => $fetch(`/api/groups/${id}`, { metho
       <p v-if="message" role="alert">{{ message }}</p>
 
       <label for="group-mode">Mode</label>
-      <select id="group-mode" :value="data.group.mode" :disabled="!data.can.manage" @change="setMode(($event.target as HTMLSelectElement).value)">
+      <select
+        id="group-mode"
+        :value="data.group.mode"
+        :disabled="!data.can.manage"
+        @change="setMode(selected($event))"
+      >
         <option value="managed">Managed: only managers add people</option>
         <option value="open">Open: any member adds people</option>
       </select>
 
+      <!-- ───── Members ───── -->
       <h2>Members</h2>
       <table>
-        <thead><tr><th>Name</th><th>Discord</th><th>Twitch</th><th>Role</th><th /></tr></thead>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Discord</th>
+            <th>Twitch</th>
+            <th>Role</th>
+            <th />
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="m in data.members" :key="m.userId">
             <td>{{ m.displayName }}</td>
             <td>{{ m.discordUsername ?? '-' }}</td>
             <td>{{ m.twitchLogin ?? '-' }}</td>
             <td>
-              <select v-if="data.can.manage" :value="m.role" @change="setRole(m.userId, ($event.target as HTMLSelectElement).value as 'member' | 'manager')">
+              <select v-if="data.can.manage" :value="m.role" @change="setRole(m.userId, selected($event) as Role)">
                 <option value="member">member</option>
                 <option value="manager">manager</option>
               </select>
               <span v-else>{{ m.role }}</span>
             </td>
             <td>
-              <button v-if="data.can.manage || m.userId === user?.id" type="button" @click="remove(m.userId)">
-                {{ m.userId === user?.id ? 'Leave' : 'Remove' }}
+              <button v-if="data.can.manage || isMe(m.userId)" type="button" @click="remove(m.userId)">
+                {{ isMe(m.userId) ? 'Leave' : 'Remove' }}
               </button>
             </td>
           </tr>
         </tbody>
       </table>
 
+      <!-- ───── Add someone ───── -->
       <form v-if="data.can.add" @submit.prevent="addMember">
         <h2>Add someone</h2>
+
         <label for="add-name">Discord username or Twitch login</label>
         <input id="add-name" v-model="add.name" type="text" required>
+
         <select v-if="data.can.manage" v-model="add.role" aria-label="Role">
           <option value="member">member</option>
           <option value="manager">manager</option>
         </select>
+
         <button type="submit">Add</button>
         <p>They need to have signed in to the site once.</p>
       </form>

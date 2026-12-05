@@ -2,9 +2,13 @@ import { SlashCommandBuilder } from 'discord.js';
 import { defineCommand, reply, __ } from '../../../src/sdk.ts';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('restart').setDescription('Restart the bot'),
+  data: new SlashCommandBuilder()
+    .setName('restart')
+    .setDescription('Restart the bot'),
+
   permission: 'core.restart',
   allowWhilePaused: true,
+
   async execute(interaction) {
     await reply(interaction, 'confirm', {
       title: __('Restart the bot?'),

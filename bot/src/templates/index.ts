@@ -62,6 +62,18 @@ export interface Templates {
 
 export type TemplateName = keyof Templates;
 
+/** Accent colour per template, unless the caller passes `colour`. */
+const ACCENT: Record<TemplateName, number> = {
+  info: COLOURS.info,
+  success: COLOURS.success,
+  error: COLOURS.error,
+  confirm: COLOURS.confirm,
+  list: COLOURS.info,
+  card: COLOURS.info,
+  board: COLOURS.info,
+  progress: COLOURS.info,
+};
+
 const STYLE = {
   primary: ButtonStyle.Primary,
   secondary: ButtonStyle.Secondary,
@@ -69,41 +81,59 @@ const STYLE = {
   danger: ButtonStyle.Danger,
 };
 
+// ───────────── Helpers ─────────────
+
+/** One row of up to five buttons. Link buttons take `url`; the rest take a custom ID. */
 export function buttonRow(buttons: TemplateButton[]) {
   const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
+
   for (const b of buttons.slice(0, 5)) {
-    const btn = new ButtonBuilder().setLabel(b.label).setDisabled(b.disabled ?? false);
-    if (b.url) btn.setStyle(ButtonStyle.Link).setURL(b.url);
-    else btn.setStyle(STYLE[b.style ?? 'secondary']).setCustomId(b.customId ?? 'core:noop');
+    const btn = new ButtonBuilder()
+      .setLabel(b.label)
+      .setDisabled(b.disabled ?? false);
+
+    if (b.url) {
+      btn.setStyle(ButtonStyle.Link).setURL(b.url);
+    } else {
+      btn.setStyle(STYLE[b.style ?? 'secondary']).setCustomId(b.customId ?? 'core:noop');
+    }
+
     if (b.emoji) btn.setEmoji(b.emoji);
+
     row.addComponents(btn);
   }
+
   return row;
 }
 
 function progressBar(value: number, max: number, width = 12) {
   const ratio = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
   const filled = Math.round(ratio * width);
+
   return `${'▰'.repeat(filled)}${'▱'.repeat(width - filled)} ${Math.round(ratio * 100)}%`;
 }
+
+// ───────────── Building ─────────────
 
 /** Builds the container for a template. Exported so modules can tweak it before sending. */
 export function build<K extends TemplateName>(name: K, opts: Templates[K]): ContainerBuilder {
   const o = opts as Base & Record<string, unknown>;
-  const accent = o.colour ?? {
-    info: COLOURS.info, success: COLOURS.success, error: COLOURS.error, confirm: COLOURS.confirm,
-    list: COLOURS.info, card: COLOURS.info, board: COLOURS.info, progress: COLOURS.info,
-  }[name];
+  const accent = o.colour ?? ACCENT[name];
   const c = new ContainerBuilder().setAccentColor(accent);
 
+  // Header: an optional "### title" line above the body text.
   const title = o.title ?? (name === 'error' ? __('Something went wrong') : undefined);
-  const header = [title ? `### ${title}` : '', o.body ?? ''].filter(Boolean).join('\n');
+  const header = [title ? `### ${title}` : '', o.body ?? '']
+    .filter(Boolean)
+    .join('\n');
 
-  if (name === 'card' && (opts as Templates['card']).thumbnail) {
-    c.addSectionComponents((s) =>
-      s.addTextDisplayComponents((t) => t.setContent(header || '​'))
-        .setThumbnailAccessory((th) => th.setURL((opts as Templates['card']).thumbnail!)),
-    );
+  const thumbnail = name === 'card' ? (opts as Templates['card']).thumbnail : undefined;
+
+  if (thumbnail) {
+    // A section needs some text, so an empty header becomes a zero-width space.
+    c.addSectionComponents((s) => s
+      .addTextDisplayComponents((t) => t.setContent(header || '​'))
+      .setThumbnailAccessory((th) => th.setURL(thumbnail)));
   } else if (header) {
     c.addTextDisplayComponents((t) => t.setContent(header));
   }
@@ -121,7 +151,11 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
     const pages = Math.max(1, Math.ceil(l.items.length / per));
     const page = Math.min(Math.max(l.page, 0), pages - 1);
     const slice = l.items.slice(page * per, page * per + per);
-    c.addTextDisplayComponents((t) => t.setContent(slice.length ? slice.join('\n') : __('Nothing to show.')));
+
+    const text = slice.length ? slice.join('\n') : __('Nothing to show.');
+    c.addTextDisplayComponents((t) => t.setContent(text));
+
+    // Paging buttons go in front of any buttons the caller passed.
     if (pages > 1) {
       buttons = [
         { label: __('Previous'), customId: l.pageId(page - 1), disabled: page === 0 },
@@ -133,8 +167,10 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
   }
 
   if (o.fields?.length) {
+    const text = o.fields.map((f) => `**${f.name}**\n${f.value}`).join('\n');
+
     c.addSeparatorComponents((s) => s);
-    c.addTextDisplayComponents((t) => t.setContent(o.fields!.map((f) => `**${f.name}**\n${f.value}`).join('\n')));
+    c.addTextDisplayComponents((t) => t.setContent(text));
   }
 
   if (name === 'confirm') {
@@ -146,31 +182,62 @@ export function build<K extends TemplateName>(name: K, opts: Templates[K]): Cont
     ];
   }
 
-  const footer = name === 'error' && (opts as Templates['error']).reference
-    ? `${o.footer ? `${o.footer} · ` : ''}${__('Reference')}: \`${(opts as Templates['error']).reference}\``
-    : o.footer;
+  // Errors add their reference code to the footer, so users can pass it on.
+  let footer = o.footer;
+  const reference = name === 'error' ? (opts as Templates['error']).reference : undefined;
+  if (reference) {
+    const prefix = o.footer ? `${o.footer} · ` : '';
+    footer = `${prefix}${__('Reference')}: \`${reference}\``;
+  }
+
   if (footer) c.addTextDisplayComponents((t) => t.setContent(`-# ${footer}`));
 
-  for (let i = 0; i < buttons.length; i += 5) c.addActionRowComponents(buttonRow(buttons.slice(i, i + 5)));
+  // Discord allows five buttons per row.
+  for (let i = 0; i < buttons.length; i += 5) {
+    c.addActionRowComponents(buttonRow(buttons.slice(i, i + 5)));
+  }
+
   return c;
 }
 
 export interface SendOptions {
-  /** Only the user who triggered it sees the reply. Defaults to true for error and confirm. */
+  /**
+   * Only the user who triggered it sees the reply. Defaults to true: every reply is private
+   * unless it is meant as a public display, which passes `ephemeral: false`.
+   */
   ephemeral?: boolean;
 }
 
+// ───────────── Sending ─────────────
+
 /** Reply to an interaction, or edit the reply if it was already deferred or answered. */
-export async function replyRaw(interaction: RepliableInteraction, container: ContainerBuilder, { ephemeral = false }: SendOptions = {}) {
+export async function replyRaw(
+  interaction: RepliableInteraction,
+  container: ContainerBuilder,
+  { ephemeral = true }: SendOptions = {},
+) {
   const flags = MessageFlags.IsComponentsV2 | (ephemeral ? MessageFlags.Ephemeral : 0);
-  if (interaction.deferred && !interaction.replied) return interaction.editReply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+
+  if (interaction.deferred && !interaction.replied) {
+    // Slow handlers are deferred privately. A public reply replaces that private placeholder.
+    if (ephemeral) return interaction.editReply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+
+    await interaction.deleteReply().catch(() => undefined);
+    return interaction.followUp({ components: [container], flags });
+  }
+
   if (interaction.replied) return interaction.followUp({ components: [container], flags });
+
   return interaction.reply({ components: [container], flags });
 }
 
-export function reply<K extends TemplateName>(interaction: RepliableInteraction, name: K, opts: Templates[K], send: SendOptions = {}) {
-  const ephemeral = send.ephemeral ?? (name === 'error' || name === 'confirm');
-  return replyRaw(interaction, build(name, opts), { ephemeral });
+export function reply<K extends TemplateName>(
+  interaction: RepliableInteraction,
+  name: K,
+  opts: Templates[K],
+  send: SendOptions = {},
+) {
+  return replyRaw(interaction, build(name, opts), send);
 }
 
 /** Post a template into a channel, outside an interaction. */

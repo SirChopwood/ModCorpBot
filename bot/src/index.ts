@@ -23,7 +23,13 @@ const client = new Client({
 
 /** Tells the website which servers the bot is in, so the admin panel can list them. */
 async function reportGuilds() {
-  await api.put('/guilds', client.guilds.cache.map((g) => ({ id: g.id, name: g.name, icon: g.iconURL() })));
+  const guilds = client.guilds.cache.map((g) => ({
+    id: g.id,
+    name: g.name,
+    icon: g.iconURL(),
+  }));
+
+  await api.put('/guilds', guilds);
 }
 
 /** Loads config from the API, then tells the site what this bot has. Retries quietly while paused. */
@@ -33,24 +39,39 @@ async function connectToApi() {
     await reportGuilds();
     await config.load(); // emits 'changed', which registers commands
   } catch (error) {
-    // @ts-ignore
-    log.error(error)
-    log.warn('Starting paused: the website API is not reachable yet');
+    log.warn('Starting paused: the website API is not reachable yet', { error });
   }
 }
 
+// ───────────── Discord events ─────────────
+
 client.once(Events.ClientReady, async (c) => {
   log.info(`Logged in as ${c.user.tag} in ${c.guilds.cache.size} server(s)`);
+
   await connectToApi();
   config.startPolling();
 });
 
 client.on(Events.InteractionCreate, (interaction) => void routeInteraction(interaction));
-client.on(Events.GuildCreate, () => void reportGuilds().then(() => config.load()).then(syncCommands).catch(() => undefined));
-client.on(Events.GuildDelete, () => void reportGuilds().catch(() => undefined));
+
+// Joined a server: tell the site, reload config, then register commands there.
+client.on(Events.GuildCreate, () => {
+  void reportGuilds()
+    .then(() => config.load())
+    .then(syncCommands)
+    .catch(() => undefined);
+});
+
+client.on(Events.GuildDelete, () => {
+  void reportGuilds().catch(() => undefined);
+});
+
+// ───────────── Config and API ─────────────
 
 config.on('changed', () => void syncCommands());
 api.on('resumed', () => void connectToApi());
+
+// ───────────── Start ─────────────
 
 loadGlobalPacks();
 await loadAll(client);

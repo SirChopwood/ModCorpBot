@@ -1,5 +1,9 @@
 <script setup lang="ts">
 const { loggedIn, user, clear } = useUserSession();
+const route = useRoute();
+
+/** Overlays render without the site header. */
+const bare = computed(() => route.path.startsWith('/overlay/'));
 
 async function signOut() {
   await clear();
@@ -8,7 +12,9 @@ async function signOut() {
 </script>
 
 <template>
-  <div>
+  <NuxtPage v-if="bare" />
+
+  <div v-else>
     <header>
       <nav>
         <NuxtLink to="/">Home</NuxtLink>
@@ -20,6 +26,7 @@ async function signOut() {
         </template>
       </nav>
     </header>
+
     <main>
       <NuxtPage />
     </main>

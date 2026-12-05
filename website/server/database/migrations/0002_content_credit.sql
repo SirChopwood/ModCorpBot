@@ -1,0 +1,1 @@
+ALTER TABLE `event_content` ADD `credit` text;

@@ -4,11 +4,16 @@ export default defineEventHandler(async (event) => {
   const module = getRouterParam(event, 'name')!;
   const user = await requirePermission(event, guildId, 'core.modules');
   const body = await readBody<{ enabled?: boolean; settings?: Record<string, unknown> }>(event);
-  if (body.settings !== undefined && (typeof body.settings !== 'object' || body.settings === null || Array.isArray(body.settings))) {
+
+  const { settings } = body;
+  const settingsIsObject = typeof settings === 'object' && settings !== null && !Array.isArray(settings);
+  if (settings !== undefined && !settingsIsObject) {
     throw createError({ statusCode: 400, message: 'Settings must be an object' });
   }
+
   const db = useDB(event);
   await setModuleState(db, guildId, module, { enabled: body.enabled, settings: body.settings });
   await audit(db, user.id, 'module.update', guildId, { module, ...body });
+
   return { ok: true };
 });

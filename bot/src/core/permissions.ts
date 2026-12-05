@@ -6,6 +6,7 @@ import { config } from './state.ts';
 export function keyMatches(ruleKey: string, key: string) {
   if (ruleKey === key || ruleKey === '*') return true;
   if (ruleKey.endsWith('.*')) return key.startsWith(ruleKey.slice(0, -1));
+
   return false;
 }
 
@@ -18,13 +19,17 @@ export interface Actor {
 function memberRoleIds(member: Actor['member']): string[] {
   if (!member) return [];
   if (member instanceof GuildMember) return [...member.roles.cache.keys()];
+
   return member.roles;
 }
 
 function isAdministrator(member: Actor['member']) {
   if (!member) return false;
   if (member instanceof GuildMember) return member.permissions.has(PermissionFlagsBits.Administrator);
-  return (BigInt(member.permissions) & PermissionFlagsBits.Administrator) === PermissionFlagsBits.Administrator;
+
+  // Raw API members carry their permissions as a bitfield string.
+  const admin = PermissionFlagsBits.Administrator;
+  return (BigInt(member.permissions) & admin) === admin;
 }
 
 export function isOwner(userId: string) {
@@ -43,15 +48,24 @@ export function hasPermission(actor: Actor, key: string | undefined): boolean {
   if (isAdministrator(actor.member)) return true;
 
   const roles = new Set(memberRoleIds(actor.member));
-  const groups = new Set(config.data.groups.filter((g) => g.discordIds.includes(actor.userId)).map((g) => g.id));
+
+  const groupIds = config.data.groups
+    .filter((g) => g.discordIds.includes(actor.userId))
+    .map((g) => g.id);
+  const groups = new Set(groupIds);
 
   return config.data.permissions.some((rule) => {
     if (rule.guildId !== actor.guildId || !keyMatches(rule.key, key)) return false;
+
     switch (rule.targetType) {
-      case 'user': return rule.targetId === actor.userId;
-      case 'role': return roles.has(rule.targetId);
-      case 'group': return groups.has(rule.targetId);
-      default: return false;
+      case 'user':
+        return rule.targetId === actor.userId;
+      case 'role':
+        return roles.has(rule.targetId);
+      case 'group':
+        return groups.has(rule.targetId);
+      default:
+        return false;
     }
   });
 }

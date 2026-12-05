@@ -32,6 +32,22 @@
 			"bucket_name": "modcorpbot-uploads",
 			"binding": "UPLOADS"
 		}
+	],
+	// One Durable Object holds every live WebSocket (scores, RRM queues, raid overlays).
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "$DurableObject",
+				"class_name": "$DurableObject"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"$DurableObject"
+			]
+		}
 	]
-	// Durable Objects (live scores, RRM queues, raid overlays) are added with the Teams block.
 }
