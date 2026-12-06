@@ -1,6 +1,7 @@
 import { api, createLoggerFor } from './shared.ts';
-import type { Content } from './client.ts';
 import type { ButtonStyle } from 'discord.js';
+import type { Content, RunResults, ScoringMode } from './client.ts';
+import type { Play, PlayInteraction, PlayView } from './play.ts';
 
 interface Field {
   key: string;
@@ -16,8 +17,22 @@ interface Choice {
 }
 
 /**
+ * How players take part.
+ *   modal:   a button opens a text box; the typed text goes to check().
+ *   buttons: one button per choice; the chosen label goes to check().
+ *   custom:  the event draws its own buttons with view() and handles presses in onAction().
+ */
+export type EventInput<S> =
+  | { kind: 'modal'; button: string; label: string }
+  | { kind: 'buttons'; choices(content: Content, state: S): Choice[] }
+  | { kind: 'custom' };
+
+/**
  * An event type. Drop a file exporting defineEventType({...}) into any module's event-types/ folder.
  * The bot reports each type's fields to the website, which shows a matching content editor.
+ *
+ * Question events (trivia, anagram) need prompt, input and check. Interactive events use
+ * input: { kind: 'custom' } with view() and onAction(), and get a `play` toolkit to work with.
  */
 export interface EventType<S extends Record<string, unknown> = Record<string, unknown>> {
   name: string;
@@ -30,10 +45,16 @@ export interface EventType<S extends Record<string, unknown> = Record<string, un
    */
   fields: Field[];
 
-  /** share: every correct player helps their team. first: the first correct answer wins it all and ends the event. */
-  mode: 'share' | 'first';
+  /** How it is scored: see ScoringMode. Interactive events usually use 'points' with play.score(). */
+  mode: ScoringMode;
 
-  /** Run-specific data worked out once at the start (shuffled choices, scrambled letters). Saved, so restarts keep it. */
+  /**
+   * How long it stays open, in seconds: a number, or worked out from the content (such as rounds
+   * times round length). Leave it out to use the server's answer time.
+   */
+  duration?: number | ((content: Content) => number);
+
+  /** Run-specific data worked out once at the start (shuffled choices, a hidden board). Saved, so restarts keep it. */
   prepare?(content: Content): S;
 
   /** The public prompt shown once the event opens. */
@@ -42,15 +63,33 @@ export interface EventType<S extends Record<string, unknown> = Record<string, un
   /** An image shown under the prompt: a web link, or an uploaded file's key. */
   image?(content: Content, state: S): string | undefined;
 
-  /**
-   * How players answer. 'modal': a button opens a text box. 'buttons': one button per choice.
-   * The answer passed to check() is the typed text or the chosen button's label.
-   */
-  input:
-    | { kind: 'modal'; button: string; label: string }
-    | { kind: 'buttons'; choices(content: Content, state: S): Choice[] };
+  input: EventInput<S>;
 
-  check(content: Content, state: S, answer: string): boolean;
+  /** Whether an answer is right. Needed for 'modal' and 'buttons' input. */
+  check?(content: Content, state: S, answer: string): boolean;
+
+  // ───── Interactive events ─────
+
+  /**
+   * Text and buttons drawn under the prompt. Drawn again whenever the event calls play.refresh().
+   * teamId is the channel's team, or null for the shared event channel.
+   *
+   * closed is true for the results message, which keeps the event's final view (with every
+   * button disabled) and adds the results below it. Use it to reveal what was hidden.
+   */
+  view?(play: Play<S>, teamId: number | null, closed: boolean): PlayView;
+
+  /** A press on one of the event's buttons, on the public message or a private reply. */
+  onAction?(play: Play<S>, interaction: PlayInteraction, action: string, args: string[]): unknown;
+
+  /** When the event opens, and again if it is resumed after a restart. Start timers here. */
+  onOpen?(play: Play<S>): unknown;
+
+  /** Just before scoring: the last chance to record points, such as paying out a tug of war. */
+  onClose?(play: Play<S>): unknown;
+
+  /** Extra lines for a channel's results message. */
+  summary?(play: Play<S>, results: RunResults, teamId: number | null): string | undefined;
 }
 
 export const defineEventType = <S extends Record<string, unknown>>(t: EventType<S>) => t as unknown as EventType;
@@ -62,10 +101,12 @@ let reportTimer: NodeJS.Timeout | undefined;
 export function registerEventType(module: string, path: string, exported: unknown) {
   const t = exported as EventType;
 
-  const valid = t?.name
-    && typeof t.prompt === 'function'
-    && typeof t.check === 'function'
-    && t.input;
+  // Question events need check(); interactive ones need onAction() instead.
+  const handlesAnswers = t?.input?.kind === 'custom'
+    ? typeof t.onAction === 'function'
+    : typeof t?.check === 'function';
+
+  const valid = t?.name && typeof t.prompt === 'function' && handlesAnswers;
 
   if (!valid) {
     log.warn(`${module}: ${path} is not an event type (export default defineEventType({...})), skipped`);

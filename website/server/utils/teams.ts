@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import type { ScoringMode } from '../database/schema';
 
 /** Public URL for an uploaded file, or null. Discord needs absolute URLs for thumbnails. */
 export function uploadUrl(event: H3Event, key: string | null | undefined) {
@@ -297,11 +298,10 @@ export async function claimContent(db: DB, guildId: string, id: number) {
 }
 
 /**
- * Scores a finished quick event. 'share': each team earns the reward scaled by the share of its
- * members who answered correctly. 'first': the first correct answer earns the full reward for its team.
- * Each correct player is credited with an equal part of their team's points, so profiles show contributions.
+ * Scores a finished quick event (see ScoringMode in the schema). 'share' and 'first' pay the
+ * content's reward for correct answers; 'points' pays each player what the event gave them.
  */
-export async function scoreRun(db: DB, runId: number, reward: number, mode: 'share' | 'first') {
+export async function scoreRun(db: DB, runId: number, reward: number, mode: ScoringMode) {
   const run = await db.query.eventRuns.findFirst({ where: eq(schema.eventRuns.id, runId) });
   if (!run) throw createError({ statusCode: 404, message: 'Run not found' });
 
@@ -311,12 +311,20 @@ export async function scoreRun(db: DB, runId: number, reward: number, mode: 'sha
     .where(eq(schema.eventAnswers.runId, runId))
     .orderBy(sql`rowid`);
   const correct = answers.filter((a) => a.correct);
-
-  const awards = mode === 'first'
-    ? firstAwards(run.type, runId, correct, reward)
-    : await shareAwards(db, run.type, runId, correct, reward);
+  const awards = awardsFor(mode, run.type, runId, answers, correct, reward);
 
   return { run, awards, answered: answers.length, correct: correct.length };
+}
+
+function awardsFor(mode: ScoringMode, type: string, runId: number, answers: Answer[], correct: Answer[], reward: number) {
+  switch (mode) {
+    case 'first':
+      return firstAwards(type, runId, correct, reward);
+    case 'points':
+      return pointsAwards(type, runId, answers);
+    case 'share':
+      return shareAwards(type, runId, correct, reward);
+  }
 }
 
 type Answer = typeof schema.eventAnswers.$inferSelect;
@@ -335,42 +343,28 @@ function firstAwards(type: string, runId: number, correct: Answer[], reward: num
   }];
 }
 
-/**
- * Each team earns the reward scaled by the share of its members who got it right,
- * so a big team does not win just by being big. Points are split between those players.
- */
-async function shareAwards(db: DB, type: string, runId: number, correct: Answer[], reward: number): Promise<Award[]> {
-  const teamIds = [...new Set(correct.map((a) => a.teamId))];
-  if (!teamIds.length) return [];
+/** Each player earns the points the event recorded for them; zero earns nothing, negative takes away. */
+function pointsAwards(type: string, runId: number, answers: Answer[]): Award[] {
+  return answers
+    .filter((a) => a.points)
+    .map((a) => ({
+      teamId: a.teamId,
+      userId: a.userId,
+      amount: a.points!,
+      reason: type,
+      source: `event:${runId}`,
+    }));
+}
 
-  const sizes = await db.select({ teamId: schema.teamMembers.teamId, n: sql<number>`count(*)` })
-    .from(schema.teamMembers)
-    .where(inArray(schema.teamMembers.teamId, teamIds))
-    .groupBy(schema.teamMembers.teamId);
+/** Every player who answered correctly earns the full reward for their team. */
+function shareAwards(type: string, runId: number, correct: Answer[], reward: number): Award[] {
+  if (reward <= 0) return [];
 
-  const awards: Award[] = [];
-
-  for (const teamId of teamIds) {
-    const players = correct.filter((a) => a.teamId === teamId);
-    const members = Number(sizes.find((s) => s.teamId === teamId)?.n ?? 0);
-    const size = Math.max(members, players.length);
-
-    const teamPoints = Math.round(reward * (players.length / size));
-    if (teamPoints <= 0) continue;
-
-    // Split between the correct players; any remainder goes to the earliest answers.
-    const base = Math.floor(teamPoints / players.length);
-    let extra = teamPoints - base * players.length;
-
-    for (const p of players) {
-      const amount = base + (extra > 0 ? 1 : 0);
-      extra--;
-
-      if (amount > 0) {
-        awards.push({ teamId, userId: p.userId, amount, reason: `${type} correct`, source: `event:${runId}` });
-      }
-    }
-  }
-
-  return awards;
+  return correct.map((a) => ({
+    teamId: a.teamId,
+    userId: a.userId,
+    amount: reward,
+    reason: `${type} correct`,
+    source: `event:${runId}`,
+  }));
 }

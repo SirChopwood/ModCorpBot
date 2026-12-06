@@ -31,9 +31,27 @@ const patch = (body: Record<string, unknown>, done = 'Saved.') => run(
   done,
 );
 
+/** Minutes after midnight as "04:00", for a time input. Empty when not set. */
+function toTime(minutes: number | null) {
+  if (minutes === null) return '';
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** "04:00" from a time input as minutes after midnight, or null when empty. */
+function fromTime(value: string) {
+  if (!value) return null;
+  const [h = 0, m = 0] = value.split(':').map(Number);
+  return h * 60 + m;
+}
+
 function saveSchedule(e: Event) {
   const form = e.target as HTMLFormElement;
-  patch({ eventInterval: Number(form.interval.value), eventJitter: Number(form.jitter.value) });
+  patch({
+    eventInterval: Number(form.interval.value),
+    eventJitter: Number(form.jitter.value),
+    quietStart: fromTime(form.quietStart.value),
+    quietEnd: fromTime(form.quietEnd.value),
+  });
 }
 
 function end() {
@@ -107,6 +125,16 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
         <input id="interval" name="interval" type="number" min="1" :value="comp.eventInterval">
         <label for="jitter">Plus up to (minutes, random)</label>
         <input id="jitter" name="jitter" type="number" min="0" :value="comp.eventJitter">
+
+        <fieldset>
+          <legend>Quiet hours (UTC)</legend>
+          <p><small>No automatic events start between these times. Leave both empty to allow events at any time.</small></p>
+          <label for="quietStart">From</label>
+          <input id="quietStart" name="quietStart" type="time" :value="toTime(comp.quietStart)">
+          <label for="quietEnd">Until</label>
+          <input id="quietEnd" name="quietEnd" type="time" :value="toTime(comp.quietEnd)">
+        </fieldset>
+
         <button type="submit" :disabled="busy">Save schedule</button>
       </form>
 

@@ -12,6 +12,7 @@ bot/logs/
 website/.nuxt/
 website/.output/
 website/.wrangler/
+website/.wrangler.dev.json
 website/.data/
 website/dist/
 website/.dev.vars

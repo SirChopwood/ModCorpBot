@@ -24,6 +24,9 @@ export interface CompetitionPatch {
   autoEvents?: boolean;
   eventInterval?: number;
   eventJitter?: number;
+  /** Minutes after midnight UTC. Both null turns quiet hours off. */
+  quietStart?: number | null;
+  quietEnd?: number | null;
   end?: boolean;
 }
 
@@ -48,6 +51,10 @@ export async function updateCompetition(event: H3Event, db: DB, id: number, patc
     set.eventJitter = patch.eventJitter;
   }
 
+  if (patch.quietStart !== undefined || patch.quietEnd !== undefined) {
+    Object.assign(set, quietHours(patch.quietStart ?? null, patch.quietEnd ?? null));
+  }
+
   if (patch.end) {
     Object.assign(set, { status: 'ended', endsAt: new Date(), autoEvents: false, signupsOpen: false });
   }
@@ -64,6 +71,22 @@ export async function updateCompetition(event: H3Event, db: DB, id: number, patc
   await publishLive(event, topics.competition(id), { type: 'competition', competition });
 
   return competition;
+}
+
+const MINUTES_PER_DAY = 1440;
+
+const isMinuteOfDay = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < MINUTES_PER_DAY;
+
+/** Checks a quiet hours range. Both null, or the same start and end, turns quiet hours off. */
+function quietHours(start: number | null, end: number | null) {
+  const off = { quietStart: null, quietEnd: null };
+  if (start === null && end === null) return off;
+
+  if (!isMinuteOfDay(start) || !isMinuteOfDay(end)) {
+    throw createError({ statusCode: 400, message: 'Quiet hours need a start and an end time' });
+  }
+
+  return start === end ? off : { quietStart: start, quietEnd: end };
 }
 
 export interface TeamInput {

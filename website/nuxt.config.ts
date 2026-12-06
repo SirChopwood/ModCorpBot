@@ -1,15 +1,20 @@
 import { existsSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
+import { writeDevWranglerConfig } from './config/dev-wrangler';
+
+const isDev = process.env.NODE_ENV !== 'production';
 
 // `nuxt dev` only reads .env, while wrangler and deployed Workers use .dev.vars / secrets.
 // Load .dev.vars in development so one file holds the local secrets for both.
-if (process.env.NODE_ENV !== 'production' && existsSync('.dev.vars')) {
+if (isDev && existsSync('.dev.vars')) {
   process.loadEnvFile('.dev.vars');
 }
 
+const devWranglerConfig = isDev ? writeDevWranglerConfig() : undefined;
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
-  modules: ['nuxt-auth-utils', 'nitro-cloudflare-dev'],
+  modules: ['nuxt-auth-utils', 'nitro-cloudflare-dev', '@nuxt/image'],
 
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
@@ -19,6 +24,7 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'cloudflare_durable',
     experimental: { websocket: true },
+    cloudflareDev: { configPath: devWranglerConfig },
   },
 
   // Each value can be set with an environment variable, shown on the right (see .dev.vars.example).

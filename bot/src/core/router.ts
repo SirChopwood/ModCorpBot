@@ -2,7 +2,7 @@ import type { CommandInteraction, Interaction, RepliableInteraction } from 'disc
 import { api } from './api.ts';
 import { runContext } from './context.ts';
 import { __ } from './i18n.ts';
-import { findCommand, findHandler, isEnabledFor } from './loader.ts';
+import { findCommand, findHandler, isEnabledFor, modules } from './loader.ts';
 import { createLogger } from './logger.ts';
 import { hasPermission, isOwner } from './permissions.ts';
 import { replyPaused, runInteraction } from './safety.ts';
@@ -43,6 +43,19 @@ function commandAction(interaction: CommandInteraction) {
 
 function replyTurnedOff(interaction: RepliableInteraction) {
   return reply(interaction, 'error', { body: __('This feature is turned off in this server.') }).catch(() => undefined);
+}
+
+/** Runs every enabled module's beforeInteraction hook. A failing hook never stops the interaction. */
+async function runBeforeHooks(interaction: RepliableInteraction) {
+  for (const m of modules.values()) {
+    if (!m.def.beforeInteraction || !isEnabledFor(interaction.guildId, m.def.name)) continue;
+
+    try {
+      await runContext.run({ module: m.def.name, guildId: interaction.guildId }, () => m.def.beforeInteraction!(interaction, m.ctx));
+    } catch (error) {
+      log.child(m.def.name).error('beforeInteraction failed', { error });
+    }
+  }
 }
 
 /**
@@ -87,7 +100,9 @@ export async function routeInteraction(interaction: Interaction) {
     if (!isEnabledFor(interaction.guildId, module)) return replyTurnedOff(interaction);
     if (!hasPermission(actor, def.permission)) return deny(interaction, module, action, def.permission);
 
-    return runInteraction(interaction, { module, action }, () => {
+    return runInteraction(interaction, { module, action }, async () => {
+      await runBeforeHooks(interaction);
+
       if (def.kind === 'command' && interaction.isChatInputCommand()) return def.execute(interaction, ctx);
       if (def.kind === 'context' && interaction.isContextMenuCommand()) return def.execute(interaction, ctx);
       return undefined;
@@ -118,7 +133,9 @@ export async function routeInteraction(interaction: Interaction) {
     if (!isEnabledFor(interaction.guildId, module)) return replyTurnedOff(interaction);
     if (!hasPermission(actor, def.permission)) return deny(interaction, module, action, def.permission);
 
-    return runInteraction(interaction, { module, action }, () => {
+    return runInteraction(interaction, { module, action }, async () => {
+      await runBeforeHooks(interaction);
+
       if (def.kind === 'modal' && interaction.isModalSubmit()) return def.execute(interaction, args, ctx);
       if (def.kind === 'button' && !interaction.isModalSubmit()) return def.execute(interaction, args, ctx);
       return undefined;

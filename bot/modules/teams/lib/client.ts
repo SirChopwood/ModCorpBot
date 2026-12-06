@@ -11,6 +11,8 @@ export interface Competition {
   autoEvents: boolean;
   eventInterval: number;
   eventJitter: number;
+  quietStart: number | null;
+  quietEnd: number | null;
 }
 
 export interface Team {
@@ -74,6 +76,17 @@ interface AnswerResult {
 
 type Body = Record<string, unknown>;
 
+/** How a quick event is scored; see ScoringMode in the website's schema. */
+export type ScoringMode = 'share' | 'first' | 'points';
+
+/** Extras for an answer from an interactive event. */
+export interface AnswerOptions {
+  /** Points earned, for events scored in 'points' mode. */
+  points?: number;
+  /** Overwrite the player's earlier answer instead of being turned away. */
+  replace?: boolean;
+}
+
 export const teamsApi = {
   // Competitions and teams
 
@@ -100,6 +113,9 @@ export const teamsApi = {
   move: (id: number, user: unknown, teamId: number, by: string) =>
     api.post<{ team: Team; previous: Team | null }>(`/competitions/${id}/move`, { user, teamId, by }),
 
+  roleJoin: (id: number, user: unknown, teamId: number) =>
+    api.post<{ joined: boolean; teamId: number }>(`/competitions/${id}/role-join`, { user, teamId }),
+
   points: (id: number, body: Body) =>
     api.post<{ team: Team }>(`/competitions/${id}/points`, body),
 
@@ -111,7 +127,6 @@ export const teamsApi = {
   nextContent: (guildId: string, type: string) =>
     api.get<Content>(`/guilds/${guildId}/content/${encodeURIComponent(type)}/next`),
 
-  /** One particular entry, chosen with "Run now" on the website. */
   claimContent: (guildId: string, contentId: number) =>
     api.post<Content>(`/guilds/${guildId}/content-item/${contentId}/claim`, {}),
 
@@ -124,10 +139,14 @@ export const teamsApi = {
   updateRun: (runId: number, body: Body) =>
     api.request<Run>('PATCH', `/runs/${runId}`, body),
 
-  answer: (runId: number, user: unknown, answer: string, correct: boolean) =>
-    api.post<AnswerResult>(`/runs/${runId}/answers`, { user, answer, correct }),
+  answer: (runId: number, user: unknown, answer: string, correct: boolean, options: AnswerOptions = {}) =>
+    api.post<AnswerResult>(`/runs/${runId}/answers`, { user, answer, correct, ...options }),
 
-  finish: (runId: number, reward: number, mode: 'share' | 'first') =>
+  /** The player's team in this run's competition, or null. */
+  playerTeam: (runId: number, user: unknown) =>
+    api.post<{ teamId: number | null }>(`/runs/${runId}/player`, { user }),
+
+  finish: (runId: number, reward: number, mode: ScoringMode) =>
     api.post<{ results: RunResults; teams: Team[] }>(`/runs/${runId}/finish`, { reward, mode }),
 
   activeRuns: () =>

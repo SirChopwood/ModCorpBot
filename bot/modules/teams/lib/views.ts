@@ -14,8 +14,8 @@ export function standingsLines(teams: Team[]) {
     .join('\n');
 }
 
-/** The signup board: standings and a Join button. */
-export function boardView(competition: Competition, teams: Team[]) {
+/** The signup board: a Join button and links. */
+export function boardView(competition: Competition) {
   const intro = competition.signupsOpen
     ? __('Press **Join a team** to be placed on a team. Teams are kept balanced, so you will join the smallest one.')
     : __('Signups are closed.');
@@ -23,7 +23,6 @@ export function boardView(competition: Competition, teams: Team[]) {
   return build('board', {
     title: competition.name,
     body: intro,
-    fields: [{ name: __('Standings'), value: standingsLines(teams) }],
     buttons: [
       { label: __('Join a team'), customId: `teams:join:${competition.id}`, style: 'primary', disabled: !competition.signupsOpen },
       { label: __('My team'), customId: `teams:mine:${competition.id}` },

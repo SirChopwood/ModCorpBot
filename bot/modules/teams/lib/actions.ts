@@ -91,12 +91,12 @@ export async function postBoard(guildId: string, kind: 'board' | 'leaderboard', 
   const channel = await sendableChannel(ctx!.client, channelId ?? (s.boardChannel || s.eventChannel));
   if (!channel) throw new Error(__('Set a board channel in the Teams settings on the website first.'));
 
-  const { competition, teams } = await teamsApi.competition(guildId);
+  const { competition } = await teamsApi.competition(guildId);
   if (!competition) throw new Error(__('There is no active competition.'));
 
   let view;
   if (kind === 'board') {
-    view = boardView(competition, teams);
+    view = boardView(competition);
   } else {
     const lb = await teamsApi.leaderboard(competition.id);
     view = leaderboardView(lb.competition, lb.teams, lb.players);

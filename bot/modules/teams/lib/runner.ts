@@ -1,20 +1,31 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
-  type ButtonInteraction, type Client, type Message, type MessageActionRowComponentBuilder, type ModalSubmitInteraction,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags,
+  type ButtonInteraction,
+  type Client,
+  type Message,
+  type MessageActionRowComponentBuilder,
+  type ModalSubmitInteraction,
 } from 'discord.js';
 import { ApiError, build, isEnabledFor, reply as replyWith, siteUrl, userRef, __, type ModuleContext } from '../../../src/sdk.ts';
 import { teamsApi, type Content, type Run, type RunResults, type Team } from './client.ts';
+import { createPlay, playRows, type Play, type TeamInfo } from './play.ts';
 import { eventType, eventTypeNames, type EventType } from './registry.ts';
 import { createLoggerFor } from './shared.ts';
 import { sendableChannel } from './views.ts';
 
 /**
- * Runs quick team events: announce, open for answers, close and score on the website, post results.
+ * Runs quick team events: announce, open, close and score on the website, post results.
  * Everything a run needs is saved on the website as it happens, so a restart resumes where it left off.
  *
  * Each team plays in its own channel. Teams without one share the event channel from the Teams settings.
- * Players never learn whether they were right, and results show only their own team's points,
- * so nobody can pass answers to other teams.
+ * In question events players never learn whether they were right, and results show only their own
+ * team's points, so nobody can pass answers to other teams.
+ *
+ * Interactive events (input: 'custom') get a `play` toolkit from play.ts and draw their own buttons;
+ * this file only opens, redraws, closes and scores them.
  */
 
 interface Settings {
@@ -37,17 +48,36 @@ interface Active {
   guildId: string;
   type: EventType;
   content: Content;
-  prep: Record<string, unknown>;
   posts: Post[];
   opensAt: number;
   closesAt: number;
+
+  /** The event's toolkit, holding its state (what prepare() returned). */
+  play: Play;
+  stopPlayTimers(): void;
+
+  /** The open, close or retry timer. */
   timer?: NodeJS.Timeout;
   closing?: boolean;
+
+  /** Batching for play.refresh() and play.save(). */
+  refreshTimer?: NodeJS.Timeout;
+  lastRefreshAt: number;
+  saveTimer?: NodeJS.Timeout;
 }
 
 type Container = ReturnType<typeof build>;
 
 const RETRY_MS = 15_000;
+
+/** The shortest gap between redraws of the public message, to stay inside Discord's edit limits. */
+const REFRESH_GAP_MS = 2_500;
+
+/** How long play.save() waits to batch changes before saving. */
+const SAVE_DELAY_MS = 3_000;
+
+const MIN_OPEN_SECONDS = 10;
+const DEFAULT_OPEN_SECONDS = 45;
 
 const log = createLoggerFor('events');
 const active = new Map<number, Active>();
@@ -66,7 +96,7 @@ export async function startRunner(moduleCtx: ModuleContext) {
 
 export function stopRunner() {
   clearTimeout(resumeTimer);
-  for (const a of active.values()) clearTimeout(a.timer);
+  for (const a of active.values()) stopTimers(a);
   active.clear();
   byGuild.clear();
   ctx = null;
@@ -141,6 +171,8 @@ function shuffle<T>(list: T[]) {
     .map(([, value]) => value);
 }
 
+const teamInfo = (teams: Team[]): TeamInfo[] => teams.map((t) => ({ id: t.id, name: t.name, colour: t.colour }));
+
 // ───────────── Starting ─────────────
 
 export type StartResult = { ok: true; runId: number; type: string } | { ok: false; reason: string };
@@ -161,6 +193,7 @@ export async function startEvent(guildId: string, opts: StartOptions = {}): Prom
 
   // Claim the guild straight away, so two starts at once cannot both run (or both use up content).
   byGuild.set(guildId, -1);
+
   try {
     const result = await prepareAndPost(guildId, opts);
     if (!result.ok) byGuild.delete(guildId);
@@ -169,6 +202,14 @@ export async function startEvent(guildId: string, opts: StartOptions = {}): Prom
     byGuild.delete(guildId);
     throw error;
   }
+}
+
+/** How long the event stays open: the type's own duration, or the server's answer time. */
+function openSeconds(type: EventType, content: Content, s: Settings) {
+  const own = typeof type.duration === 'function' ? type.duration(content) : type.duration;
+  const seconds = own ?? (Number(s.answerSeconds) || DEFAULT_OPEN_SECONDS);
+
+  return Math.max(MIN_OPEN_SECONDS, seconds);
 }
 
 async function prepareAndPost(guildId: string, opts: StartOptions): Promise<StartResult> {
@@ -189,20 +230,19 @@ async function prepareAndPost(guildId: string, opts: StartOptions): Promise<Star
       ? __('There is no content for that event type yet. Add some on the website.')
       : __('There is no event content yet. Add some on the website.'));
   }
-  const { type, content } = picked;
 
+  const { type, content } = picked;
   const prep = type.prepare?.(content) ?? {};
   const opensAt = Date.now() + Math.max(0, Number(s.announceSeconds) || 0) * 1000;
-  const closesAt = opensAt + Math.max(10, Number(s.answerSeconds) || 45) * 1000;
+  const closesAt = opensAt + openSeconds(type, content, s) * 1000;
 
   // The content is saved with the run, so a restart (or a later edit on the website) cannot change it mid-event.
-  const snapshot = { id: content.id, type: content.type, data: content.data, reward: content.reward, credit: content.credit ?? null };
   const run = await teamsApi.createRun(competition.id, {
     type: type.name,
     contentId: content.id,
     opensAt,
     closesAt,
-    state: { content: snapshot, prep, posts: [] },
+    state: { content: contentSnapshot(content), prep, posts: [] },
   });
 
   const posts = await postEverywhere(run.id, channels, (colour) => announceView(type, opensAt, colour));
@@ -212,13 +252,21 @@ async function prepareAndPost(guildId: string, opts: StartOptions): Promise<Star
   }
   await teamsApi.updateRun(run.id, { state: { ...run.state, posts } });
 
-  const a: Active = { run, guildId, type, content, prep, posts, opensAt, closesAt };
-  active.set(run.id, a);
-  byGuild.set(guildId, run.id);
-  schedule(a);
+  track({ run, guildId, type, content, prep, posts, opensAt, closesAt, teams: teamInfo(teams) });
 
   log.action(`Event ${type.name} #${run.id} started in ${guildId} (${posts.length} channel(s))`);
   return { ok: true, runId: run.id, type: type.label };
+}
+
+/** The parts of a content entry the run keeps. */
+function contentSnapshot(content: Content): Content {
+  return {
+    id: content.id,
+    type: content.type,
+    data: content.data,
+    reward: content.reward,
+    credit: content.credit ?? null,
+  };
 }
 
 /** Where to post: the given channel only, or each team's own channel plus the event channel for teams without one. */
@@ -231,11 +279,16 @@ async function eventChannels(teams: Team[], eventChannel: string, only?: string)
     for (const team of teams) {
       if (team.channelId) targets.push({ channelId: team.channelId, teamId: team.id, colour: team.colour });
     }
+
     const someTeamHasNoChannel = teams.some((t) => !t.channelId);
     if (someTeamHasNoChannel && eventChannel) targets.push({ channelId: eventChannel, teamId: null, colour: null });
   }
 
-  const resolved = await Promise.all(targets.map(async (t) => ({ ...t, channel: await sendableChannel(client(), t.channelId) })));
+  const resolved = await Promise.all(targets.map(async (t) => ({
+    ...t,
+    channel: await sendableChannel(client(), t.channelId),
+  })));
+
   return resolved.filter((t) => t.channel !== null);
 }
 
@@ -255,6 +308,7 @@ async function pickContent(guildId: string, typeName?: string) {
       if (!noContent) throw error;
     }
   }
+
   return null;
 }
 
@@ -275,7 +329,11 @@ async function pickEntry(guildId: string, contentId: number) {
 }
 
 /** Sends the announcement to every channel. A channel that fails is logged and skipped. */
-async function postEverywhere(runId: number, channels: Awaited<ReturnType<typeof eventChannels>>, view: (colour: number | null) => Container) {
+async function postEverywhere(
+  runId: number,
+  channels: Awaited<ReturnType<typeof eventChannels>>,
+  view: (colour: number | null) => Container,
+) {
   const sent = await Promise.allSettled(channels.map(async (t) => {
     const message = await t.channel!.send({ components: [view(t.colour)], flags: MessageFlags.IsComponentsV2 });
     const post: Post = { channelId: t.channelId, messageId: message.id, teamId: t.teamId, colour: t.colour };
@@ -283,11 +341,92 @@ async function postEverywhere(runId: number, channels: Awaited<ReturnType<typeof
   }));
 
   const posts: Post[] = [];
+
   for (const result of sent) {
     if (result.status === 'fulfilled') posts.push(result.value);
     else log.warn(`Could not post event #${runId} in a channel`, { error: result.reason });
   }
+
   return posts;
+}
+
+// ───────────── Tracking ─────────────
+
+interface TrackOptions {
+  run: Run;
+  guildId: string;
+  type: EventType;
+  content: Content;
+  prep: Record<string, unknown>;
+  posts: Post[];
+  opensAt: number;
+  closesAt: number;
+  teams: TeamInfo[];
+}
+
+/** Starts following a run (new or resumed): builds its toolkit and sets its timers. */
+function track(o: TrackOptions) {
+  const a = {
+    run: o.run,
+    guildId: o.guildId,
+    type: o.type,
+    content: o.content,
+    posts: o.posts,
+    opensAt: o.opensAt,
+    closesAt: o.closesAt,
+    lastRefreshAt: 0,
+  } as Active;
+
+  const { play, stopTimers: stopPlayTimers } = createPlay({
+    runId: o.run.id,
+    guildId: o.guildId,
+    content: o.content,
+    teams: o.teams,
+    closesAt: o.closesAt,
+    state: o.prep,
+    refresh: () => refresh(a),
+    save: () => save(a),
+    end: () => void close(a),
+    isOver: () => !stillActive(a) || !!a.closing,
+    onError: (error) => log.error(`Event #${o.run.id} (${o.type.name}) failed in a timer`, { error }),
+  });
+
+  a.play = play;
+  a.stopPlayTimers = stopPlayTimers;
+
+  active.set(o.run.id, a);
+  byGuild.set(o.guildId, o.run.id);
+  schedule(a);
+
+  return a;
+}
+
+/** False once a run was cancelled or finished, so late timers and retries leave it alone. */
+const stillActive = (a: Active) => active.get(a.run.id) === a;
+
+function stopTimers(a: Active) {
+  clearTimeout(a.timer);
+  clearTimeout(a.refreshTimer);
+  clearTimeout(a.saveTimer);
+  a.stopPlayTimers();
+}
+
+function forget(a: Active) {
+  stopTimers(a);
+  active.delete(a.run.id);
+  if (byGuild.get(a.guildId) === a.run.id) byGuild.delete(a.guildId);
+}
+
+/** A 4xx from the website means the run cannot go on (cancelled, deleted), so retrying is pointless. */
+const isPermanent = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500;
+
+/** Runs one of the event's hooks. A failing hook is logged, and the event carries on. */
+async function runHook(a: Active, name: 'onOpen' | 'onClose') {
+  try {
+    await a.type[name]?.(a.play);
+  } catch (error) {
+    log.error(`Event #${a.run.id} (${a.type.name}) failed in ${name}`, { error });
+  }
 }
 
 // ───────────── Running ─────────────
@@ -305,31 +444,23 @@ function schedule(a: Active) {
   }
 }
 
-/** False once a run was cancelled or finished, so late timers and retries leave it alone. */
-const stillActive = (a: Active) => active.get(a.run.id) === a;
-
-function forget(a: Active) {
-  clearTimeout(a.timer);
-  active.delete(a.run.id);
-  if (byGuild.get(a.guildId) === a.run.id) byGuild.delete(a.guildId);
-}
-
-/** A 4xx from the website means the run cannot go on (cancelled, deleted), so retrying is pointless. */
-const isPermanent = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500;
-
 async function open(a: Active) {
   if (!stillActive(a)) return;
 
   try {
     a.run = await teamsApi.updateRun(a.run.id, { status: 'open' });
-    await editAll(a, (post) => openView(a, post.colour));
-    if (stillActive(a)) schedule(a);
+    await editAll(a, (post) => openView(a, post));
+    if (!stillActive(a)) return;
+
+    schedule(a);
+    await runHook(a, 'onOpen');
   } catch (error) {
     if (isPermanent(error)) {
       log.warn(`Event #${a.run.id} can no longer open; dropping it`, { error });
       forget(a);
       return;
     }
+
     log.error(`Could not open event #${a.run.id}, retrying`, { error });
     a.timer = setTimeout(() => void open(a), RETRY_MS);
   }
@@ -337,24 +468,30 @@ async function open(a: Active) {
 
 async function close(a: Active) {
   if (a.closing || !stillActive(a)) return;
+
   a.closing = true;
-  clearTimeout(a.timer);
+  stopTimers(a);
 
   try {
+    // The last chance for an interactive event to record points, while answers are still open.
+    if (a.run.status === 'open') await runHook(a, 'onClose');
+
     if (a.run.status !== 'closed') a.run = await teamsApi.updateRun(a.run.id, { status: 'closed' });
 
     const { results, teams } = await teamsApi.finish(a.run.id, a.content.reward, a.type.mode);
     forget(a);
     await editAll(a, (post) => resultsView(a, results, teams, post));
 
-    log.action(`Event #${a.run.id} finished: ${results.correct}/${results.answered} correct`);
+    log.action(`Event #${a.run.id} finished: ${results.answered} took part`);
   } catch (error) {
     a.closing = false;
+
     if (isPermanent(error)) {
       log.warn(`Event #${a.run.id} can no longer finish; dropping it`, { error });
       forget(a);
       return;
     }
+
     // Usually the website is unreachable. Answers are saved there, so finishing later loses nothing.
     log.error(`Could not finish event #${a.run.id}, retrying`, { error });
     a.timer = setTimeout(() => void close(a), RETRY_MS);
@@ -364,6 +501,7 @@ async function close(a: Active) {
 /** Ends a run without scoring it. */
 export async function cancelEvent(guildId: string) {
   const long = longRunning.get(guildId);
+
   if (long) {
     // The slot is freed even if cancelling fails part-way, so the server is never stuck "busy".
     try {
@@ -383,8 +521,50 @@ export async function cancelEvent(guildId: string) {
   return true;
 }
 
+// ───────────── Redrawing and saving ─────────────
+
+/** play.refresh(): redraws the open message, at most once every REFRESH_GAP_MS. */
+function refresh(a: Active) {
+  if (a.refreshTimer || a.closing || a.run.status !== 'open') return;
+
+  const wait = Math.max(0, a.lastRefreshAt + REFRESH_GAP_MS - Date.now());
+
+  a.refreshTimer = setTimeout(() => {
+    a.refreshTimer = undefined;
+    a.lastRefreshAt = Date.now();
+
+    if (stillActive(a) && !a.closing) void editAll(a, (post) => openView(a, post));
+  }, wait);
+}
+
+/** play.save(): saves the event's state a few seconds later, batching changes made in between. */
+function save(a: Active) {
+  if (a.saveTimer) return;
+
+  a.saveTimer = setTimeout(() => {
+    a.saveTimer = undefined;
+    if (!stillActive(a)) return;
+
+    const state = { ...a.run.state, prep: a.play.state, posts: a.posts };
+    teamsApi.updateRun(a.run.id, { state })
+      .catch((error) => log.warn(`Could not save event #${a.run.id}`, { error }));
+  }, SAVE_DELAY_MS);
+}
+
+// ───────────── Resuming ─────────────
+
+interface SavedState {
+  content?: Content;
+  prep?: Record<string, unknown>;
+  posts?: Post[];
+  // Runs started before team channels saved a single channel and message.
+  channelId?: string;
+  messageId?: string;
+}
+
 async function resume() {
   const runs = await teamsApi.activeRuns();
+  const teamsByGuild = new Map<string, TeamInfo[]>();
 
   for (const { run, guildId } of runs) {
     if (active.has(run.id) || !client().guilds.cache.has(guildId)) continue;
@@ -392,27 +572,12 @@ async function resume() {
     // Long events resume themselves.
     const long = longTypes.get(run.type);
     if (long) {
-      const resumed = await long.resume(run, guildId).catch((error) => {
-        log.error(`Could not resume ${run.type} #${run.id}`, { error });
-        return false;
-      });
-      if (!resumed) {
-        log.warn(`Cancelling ${run.type} #${run.id}: it cannot be resumed`);
-        await teamsApi.updateRun(run.id, { status: 'cancelled' });
-      }
+      await resumeLong(long, run, guildId);
       continue;
     }
 
-    const state = run.state as {
-      content?: Content;
-      prep?: Record<string, unknown>;
-      posts?: Post[];
-      // Runs started before team channels saved a single channel and message.
-      channelId?: string;
-      messageId?: string;
-    };
-    const legacyPost = state.channelId && state.messageId ? [{ channelId: state.channelId, messageId: state.messageId, teamId: null }] : [];
-    const posts = state.posts ?? legacyPost;
+    const state = run.state as SavedState;
+    const posts = savedPosts(state);
     const type = eventType(run.type);
 
     if (!type || !state.content || !posts.length || !isEnabledFor(guildId, 'teams')) {
@@ -422,7 +587,12 @@ async function resume() {
       continue;
     }
 
-    const a: Active = {
+    if (!teamsByGuild.has(guildId)) {
+      const { teams } = await teamsApi.competition(guildId);
+      teamsByGuild.set(guildId, teamInfo(teams));
+    }
+
+    const a = track({
       run,
       guildId,
       type,
@@ -431,12 +601,36 @@ async function resume() {
       posts,
       opensAt: run.opensAt ? Date.parse(run.opensAt) : Date.now(),
       closesAt: run.closesAt ? Date.parse(run.closesAt) : Date.now(),
-    };
-    active.set(run.id, a);
-    byGuild.set(guildId, run.id);
-    schedule(a);
+      teams: teamsByGuild.get(guildId)!,
+    });
+
+    // An open interactive event restarts its own timers.
+    if (run.status === 'open') await runHook(a, 'onOpen');
 
     log.info(`Resumed event #${run.id} (${run.status})`);
+  }
+}
+
+/** The run's messages, including the single message older runs saved. */
+function savedPosts(state: SavedState): Post[] {
+  if (state.posts) return state.posts;
+
+  if (state.channelId && state.messageId) {
+    return [{ channelId: state.channelId, messageId: state.messageId, teamId: null }];
+  }
+
+  return [];
+}
+
+async function resumeLong(long: LongEventType, run: Run, guildId: string) {
+  const resumed = await long.resume(run, guildId).catch((error) => {
+    log.error(`Could not resume ${run.type} #${run.id}`, { error });
+    return false;
+  });
+
+  if (!resumed) {
+    log.warn(`Cancelling ${run.type} #${run.id}: it cannot be resumed`);
+    await teamsApi.updateRun(run.id, { status: 'cancelled' });
   }
 }
 
@@ -445,6 +639,7 @@ async function resume() {
 async function fetchMessage(post: Post): Promise<Message | null> {
   const channel = await sendableChannel(client(), post.channelId);
   if (!channel || !('messages' in channel)) return null;
+
   return channel.messages.fetch(post.messageId).catch(() => null);
 }
 
@@ -463,11 +658,11 @@ async function editAll(a: Active, view: (post: Post) => Container) {
 // ───────────── Answers ─────────────
 
 /**
- * Records an answer and replies privately. The reply never says whether it was right:
- * players find out how their team did from the results.
+ * Records an answer to a question event and replies privately. The reply never says whether it
+ * was right: players find out how their team did from the results.
  */
 export async function submitAnswer(interaction: ButtonInteraction | ModalSubmitInteraction, a: Active, answer: string) {
-  const correct = a.type.check(a.content, a.prep, answer);
+  const correct = a.type.check?.(a.content, a.play.state, answer) ?? false;
   const player = userRef(interaction.user, interaction.member as never);
   const result = await teamsApi.answer(a.run.id, player, answer, correct);
 
@@ -495,6 +690,7 @@ export async function submitAnswer(interaction: ButtonInteraction | ModalSubmitI
 /** colour: the team's, in a team channel. Leaving it out uses the standard event colour. */
 function announceView(type: EventType, opensAt: number, colour?: number | null) {
   const startsIn = `<t:${unix(opensAt)}:R>`;
+
   return build('board', {
     title: type.label,
     body: `${type.description}\n${__('Starts %1. Get ready!', startsIn)}`,
@@ -502,55 +698,98 @@ function announceView(type: EventType, opensAt: number, colour?: number | null) 
   });
 }
 
-/** The open event with its answer buttons. colour: as for announceView. */
-function openView(a: Active, colour?: number | null) {
+/** The open event: its prompt, then its answer buttons, or an interactive event's own view. */
+function openView(a: Active, post: Post) {
+  if (a.type.input.kind === 'custom') return interactiveView(a, post, false);
+
   const closesIn = `<t:${unix(a.closesAt)}:R>`;
-  const c = build('board', {
-    title: a.type.label,
-    body: `${a.type.prompt(a.content, a.prep)}\n-# ${__('Closes %1 · %2 points', closesIn, String(a.content.reward))}`,
-    colour: colour ?? undefined,
-  });
+  const footer = __('Closes %1 · %2 points', closesIn, String(a.content.reward));
+  const body = `${a.type.prompt(a.content, a.play.state)}\n-# ${footer}`;
 
-  const image = a.type.image?.(a.content, a.prep);
-  if (image) {
-    const url = /^https?:\/\//i.test(image) ? image : siteUrl(`/uploads/${image}`);
-    c.addMediaGalleryComponents((gallery) => gallery.addItems((item) => item.setURL(url)));
-  }
-
+  const c = build('board', { title: a.type.label, body, colour: post.colour ?? undefined });
+  addImage(c, a);
   addCredit(c, a);
 
-  const buttons = answerButtons(a);
-  for (let i = 0; i < buttons.length; i += 5) {
-    const row = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(buttons.slice(i, i + 5));
-    c.addActionRowComponents(row);
-  }
+  for (const row of answerRows(a)) c.addActionRowComponents(row);
+
   return c;
+}
+
+/**
+ * An interactive event's message: prompt, the event's view, its buttons and the text below them.
+ * The event shows its own countdown. Closed: the final view with every button disabled, used
+ * as the top of the results message.
+ */
+function interactiveView(a: Active, post: Post, closed: boolean) {
+  const view = a.type.view?.(a.play, post.teamId, closed);
+  const body = [a.type.prompt(a.content, a.play.state), view?.text]
+    .filter(Boolean)
+    .join('\n');
+
+  const c = build('board', { title: a.type.label, body, colour: post.colour ?? undefined });
+  addImage(c, a);
+
+  for (const row of playRows(a.run.id, view?.rows, closed)) c.addActionRowComponents(row);
+
+  if (view?.after) c.addTextDisplayComponents((t) => t.setContent(view.after!));
+
+  return c;
+}
+
+/** The content's picture, if it has one: a web link or an uploaded file. */
+function addImage(c: Container, a: Active) {
+  const image = a.type.image?.(a.content, a.play.state);
+  if (!image) return;
+
+  const url = /^https?:\/\//i.test(image) ? image : siteUrl(`/uploads/${image}`);
+  c.addMediaGalleryComponents((gallery) => gallery.addItems((item) => item.setURL(url)));
+}
+
+/** The answer buttons of a question event, five to a row. */
+function answerRows(a: Active) {
+  const buttons = answerButtons(a);
+  const rows: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [];
+
+  for (let i = 0; i < buttons.length; i += 5) {
+    rows.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(buttons.slice(i, i + 5)));
+  }
+
+  return rows;
 }
 
 function answerButtons(a: Active): ButtonBuilder[] {
   const input = a.type.input;
 
   if (input.kind === 'modal') {
-    const open = new ButtonBuilder()
+    const openBox = new ButtonBuilder()
       .setCustomId(`teams:answer:${a.run.id}`)
       .setLabel(input.button)
       .setStyle(ButtonStyle.Primary);
-    return [open];
+
+    return [openBox];
   }
 
-  return input.choices(a.content, a.prep).slice(0, 20).map((choice, i) => new ButtonBuilder()
+  if (input.kind !== 'buttons') return [];
+
+  return input.choices(a.content, a.play.state).slice(0, 20).map((choice, i) => new ButtonBuilder()
     .setCustomId(`teams:answer:${a.run.id}:${i}`)
     .setLabel(choice.label.slice(0, 80))
     .setStyle(ButtonStyle[choice.style ?? 'Secondary']));
 }
 
 /**
- * Results for one channel: how many players got it right overall, and this team's points.
- * The answer and other teams' points stay hidden.
+ * Results for one channel: how many took part, this team's points, and the event's own summary.
+ * In question events the answer and other teams' points stay hidden.
  */
 function resultsView(a: Active, results: RunResults, teams: Team[], post: Post) {
-  const percent = results.answered ? Math.round((results.correct / results.answered) * 100) : 0;
-  const lines = [__('%1 answered · %2% correct', String(results.answered), String(percent))];
+  const lines: string[] = [];
+
+  if (a.type.mode === 'points') {
+    lines.push(__('%1 took part', String(results.answered)));
+  } else {
+    const percent = results.answered ? Math.round((results.correct / results.answered) * 100) : 0;
+    lines.push(__('%1 answered · %2% correct', String(results.answered), String(percent)));
+  }
 
   const team = teams.find((t) => t.id === post.teamId);
   if (team) {
@@ -558,11 +797,19 @@ function resultsView(a: Active, results: RunResults, teams: Team[], post: Post) 
     lines.push(__('%1 earned **%2** points.', team.name, String(earned)));
   }
 
-  const winner = results.winners[0];
-  if (a.type.mode === 'first' && winner) {
-    const who = winner.discordId ? `<@${winner.discordId}>` : winner.displayName;
-    const winnerTeam = teams.find((t) => t.id === winner.teamId)?.name ?? '?';
-    lines.push(__('Won by %1 for %2!', who, winnerTeam));
+  const winner = winnerLine(a, results, teams);
+  if (winner) lines.push(winner);
+
+  const summary = a.type.summary?.(a.play, results, post.teamId);
+  if (summary) lines.push(summary);
+
+  // An interactive event keeps its final board or history on show, with the results below.
+  if (a.type.input.kind === 'custom') {
+    const c = interactiveView(a, post, true);
+    c.addSeparatorComponents((s) => s);
+    c.addTextDisplayComponents((t) => t.setContent(`### ${__('Results')}\n${lines.join('\n')}`));
+    addCredit(c, a);
+    return c;
   }
 
   const c = build('board', {
@@ -570,12 +817,31 @@ function resultsView(a: Active, results: RunResults, teams: Team[], post: Post) 
     body: lines.join('\n'),
     colour: team?.colour ?? post.colour ?? undefined,
   });
+
   addCredit(c, a);
   return c;
+}
+
+/** "Won by X for Red!" in a race, or the top scorer in a points event. */
+function winnerLine(a: Active, results: RunResults, teams: Team[]) {
+  const top = results.winners[0];
+  if (!top) return undefined;
+
+  const who = top.discordId ? `<@${top.discordId}>` : top.displayName;
+  const team = teams.find((t) => t.id === top.teamId)?.name ?? '?';
+
+  if (a.type.mode === 'first') return __('Won by %1 for %2!', who, team);
+
+  if (a.type.mode === 'points' && top.amount > 0) {
+    return __('Top scorer: %1 (%2) with %3 points.', who, team, String(top.amount));
+  }
+
+  return undefined;
 }
 
 /** Small text naming whoever wrote the question or word. */
 function addCredit(c: Container, a: Active) {
   if (!a.content.credit) return;
+
   c.addTextDisplayComponents((t) => t.setContent(`-# ${__('Submitted by %1', a.content.credit!)}`));
 }

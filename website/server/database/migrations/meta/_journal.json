@@ -43,6 +43,20 @@
       "when": 1796489511463,
       "tag": "0005_overlay_banners",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796574069053,
+      "tag": "0006_quiet_hours",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796576094537,
+      "tag": "0007_answer_points",
+      "breakpoints": true
     }
   ]
 }

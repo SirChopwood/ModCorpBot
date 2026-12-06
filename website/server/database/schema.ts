@@ -125,6 +125,12 @@ export const competitions = sqliteTable('competitions', {
   autoEvents: integer('auto_events', { mode: 'boolean' }).notNull().default(false),
   eventInterval: integer('event_interval').notNull().default(60),
   eventJitter: integer('event_jitter').notNull().default(15),
+  /**
+   * Quiet hours: no scheduled events from quietStart until quietEnd, in minutes after midnight UTC
+   * (0 to 1439). The range wraps past midnight when start is later than end. Null: no quiet hours.
+   */
+  quietStart: integer('quiet_start'),
+  quietEnd: integer('quiet_end'),
   startsAt: integer('starts_at', { mode: 'timestamp' }).notNull().$defaultFn(now),
   endsAt: integer('ends_at', { mode: 'timestamp' }),
 }, (t) => [index('competitions_guild').on(t.guildId)]);
@@ -185,6 +191,16 @@ export const eventContent = sqliteTable('event_content', {
 export type RunStatus = 'announced' | 'open' | 'closed' | 'finished' | 'cancelled';
 
 /** One run of a team event. Answers are stored as they arrive, so a restart can still finish it. */
+/**
+ * How a quick event is scored.
+ *   share:  every correct player earns the full reward for their team.
+ *   first:  only the first correct answer earns the reward.
+ *   points: each player earns the points the event gave them (an event's own rules decide).
+ */
+export type ScoringMode = 'share' | 'first' | 'points';
+
+export const SCORING_MODES: ScoringMode[] = ['share', 'first', 'points'];
+
 export const eventRuns = sqliteTable('event_runs', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   competitionId: integer('competition_id').notNull(),
@@ -206,6 +222,8 @@ export const eventAnswers = sqliteTable('event_answers', {
   teamId: integer('team_id').notNull(),
   answer: text('answer').notNull(),
   correct: integer('correct', { mode: 'boolean' }).notNull(),
+  /** Points this player earned, for events scored in 'points' mode. Can be negative. */
+  points: integer('points'),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.runId, t.userId] })]);
 

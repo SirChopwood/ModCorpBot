@@ -7,6 +7,7 @@ import type {
   MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
   RESTPostAPIApplicationCommandsJSONBody,
+  RepliableInteraction,
   AnySelectMenuInteraction,
   UserContextMenuCommandInteraction,
 } from 'discord.js';
@@ -115,6 +116,12 @@ export interface ModuleDefinition {
   /** Sub-folders this module handles for every module, such as { twitch: handler }. */
   folders?: Record<string, FolderHandler>;
   setup?(ctx: ModuleContext): Promise<void> | void;
+  /**
+   * Runs before every command, button, menu and modal in a server where this module is on,
+   * whichever module handles it. The handler waits for it, so keep it quick. Errors are logged
+   * and the interaction carries on.
+   */
+  beforeInteraction?(interaction: RepliableInteraction, ctx: ModuleContext): Promise<void> | void;
   teardown?(ctx: ModuleContext): Promise<void> | void;
 }
 

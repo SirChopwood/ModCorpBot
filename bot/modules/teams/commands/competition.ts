@@ -3,6 +3,14 @@ import { defineCommand, reply, __ } from '../../../src/sdk.ts';
 import { teamsApi } from '../lib/client.ts';
 import { postBoard } from '../lib/actions.ts';
 import { requireCompetition } from '../lib/guard.ts';
+import { formatTime, hasQuietHours, parseTime } from '../lib/quiet.ts';
+import type { Competition } from '../lib/client.ts';
+
+/** "No events from 04:00 to 16:00 UTC.", or that there are no quiet hours. */
+function quietText(c: Competition) {
+  if (!hasQuietHours(c)) return __('No quiet hours: events can run at any time of day.');
+  return __('No automatic events from %1 to %2 UTC.', formatTime(c.quietStart), formatTime(c.quietEnd));
+}
 
 export default defineCommand({
   data: new SlashCommandBuilder()
@@ -25,6 +33,11 @@ export default defineCommand({
       .addBooleanOption((o) => o.setName('on').setDescription('Run events automatically').setRequired(true))
       .addIntegerOption((o) => o.setName('every').setDescription('Minutes between events').setMinValue(1).setMaxValue(1440))
       .addIntegerOption((o) => o.setName('random').setDescription('Up to this many extra minutes, at random').setMinValue(0).setMaxValue(1440)))
+    .addSubcommand((s) => s
+      .setName('quiet')
+      .setDescription('Hours of the day, in UTC, when automatic events do not start')
+      .addStringOption((o) => o.setName('start').setDescription('Quiet from, like 04:00 (UTC). Leave both empty to turn off.'))
+      .addStringOption((o) => o.setName('end').setDescription('Quiet until, like 16:00 (UTC)')))
     .addSubcommand((s) => s
       .setName('board')
       .setDescription('Post the signup board in this channel')),
@@ -69,9 +82,32 @@ export default defineCommand({
 
       const { competition: updated } = await teamsApi.updateCompetition(competition.id, patch);
       const body = updated.autoEvents
-        ? __('Events run every %1 minutes, plus up to %2 at random.', String(updated.eventInterval), String(updated.eventJitter))
+        ? `${__('Events run every %1 minutes, plus up to %2 at random.', String(updated.eventInterval), String(updated.eventJitter))}
+${quietText(updated)}`
         : __('Automatic events are off.');
       return reply(interaction, 'success', { body });
+    }
+
+    if (sub === 'quiet') {
+      const startText = interaction.options.getString('start');
+      const endText = interaction.options.getString('end');
+
+      // Both empty turns quiet hours off.
+      let quiet = { quietStart: null as number | null, quietEnd: null as number | null };
+
+      if (startText !== null || endText !== null) {
+        const start = parseTime(startText ?? '');
+        const end = parseTime(endText ?? '');
+
+        if (start === null || end === null) {
+          return reply(interaction, 'error', { body: __('Give both times as hours and minutes in UTC, like 04:00 and 16:00.') });
+        }
+
+        quiet = { quietStart: start, quietEnd: end };
+      }
+
+      const { competition: updated } = await teamsApi.updateCompetition(competition.id, quiet);
+      return reply(interaction, 'success', { body: quietText(updated) });
     }
 
     // board: the public signup board goes in this channel; the confirmation stays private.

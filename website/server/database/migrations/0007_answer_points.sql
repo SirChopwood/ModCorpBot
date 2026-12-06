@@ -1,0 +1,1 @@
+ALTER TABLE `event_answers` ADD `points` integer;

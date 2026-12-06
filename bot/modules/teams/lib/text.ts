@@ -20,3 +20,15 @@ export function shuffled<T>(list: T[]) {
 
   return a;
 }
+
+/**
+ * A whole number from a content field (fields are saved as text), kept between min and max.
+ * Empty or not a number gives the fallback.
+ */
+export function numberField(data: Record<string, unknown>, key: string, fallback: number, min: number, max: number) {
+  const raw = data[key];
+  const n = raw === undefined || raw === null || raw === '' ? NaN : Math.round(Number(raw));
+
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}

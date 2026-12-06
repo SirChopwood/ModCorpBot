@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction, type SlashCommandIntegerOption } from 'discord.js';
 import { defineCommand, replyRaw, reply, userRef, __ } from '../../../src/sdk.ts';
 import { teamsApi } from '../lib/client.ts';
+import { resetAutoPlace } from '../lib/autoplace.ts';
 import { requireCompetition, requireKey, teamChoices } from '../lib/guard.ts';
 import { syncTeamRole, teamCard } from '../lib/views.ts';
 import { profileCard } from '../../profile/lib/card.ts';
@@ -60,7 +61,7 @@ export default defineCommand({
     const sub = interaction.options.getSubcommand();
     const data = await requireCompetition(interaction);
     if (!data) return;
-    const { competition } = data;
+    const { competition, teams } = data;
 
     // Open to everyone.
     if (sub === 'join') {
@@ -82,14 +83,17 @@ export default defineCommand({
 
     if (sub === 'add') {
       const team = await teamsApi.addTeam(competition.id, teamFields(interaction));
+      resetAutoPlace(interaction.guildId!);
       return reply(interaction, 'success', { body: __('Added %1.', team.name), colour: team.colour });
     }
 
     if (sub === 'edit') {
       const teamId = interaction.options.getInteger('team', true);
       const team = await teamsApi.updateTeam(teamId, teamFields(interaction));
+      resetAutoPlace(interaction.guildId!);
       return reply(interaction, 'success', { body: __('Saved %1.', team.name), colour: team.colour });
     }
+
 
     // move
     const target = interaction.options.getUser('user', true);
