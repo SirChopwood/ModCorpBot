@@ -79,7 +79,6 @@ async function onCsvFile(e: Event) {
 
 <template>
   <section>
-    <p><NuxtLink :to="`/admin/${guildId}/teams`">← Teams</NuxtLink></p>
     <h1>Event content</h1>
 
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
@@ -101,7 +100,6 @@ async function onCsvFile(e: Event) {
         <label for="reward">Points for new content</label>
         <input id="reward" v-model.number="reward" type="number" min="0">
 
-        <!-- ───── Add one ───── -->
         <h2>Add one</h2>
         <form @submit.prevent="add">
           <div v-for="f in current.fields" :key="f.key">
@@ -126,7 +124,6 @@ async function onCsvFile(e: Event) {
           <button type="submit" :disabled="busy">Add</button>
         </form>
 
-        <!-- ───── Import ───── -->
         <h2>Import</h2>
         <p>
           First row names the columns: <code>{{ importHeader }}</code>.
@@ -150,7 +147,6 @@ async function onCsvFile(e: Event) {
           <button type="submit" :disabled="busy || !csv">Import CSV</button>
         </form>
 
-        <!-- ───── Existing content ───── -->
         <h2>{{ data.content.length }} items</h2>
         <p>
           <strong>Used</strong> counts finished events.
@@ -177,9 +173,9 @@ async function onCsvFile(e: Event) {
               <td>{{ c.uses }}</td>
               <td :title="`${c.answered} answers`">{{ c.successRate === null ? '–' : `${c.successRate}%` }}</td>
               <td>{{ lastUsed(c.lastUsedAt) }}</td>
-              <td>
-                <button type="button" :disabled="busy" @click="runNow(c.id)">Run now</button>
-                <button type="button" :disabled="busy" @click="remove(c.id)">Delete</button>
+              <td class="flex gap-4">
+                <button type="button" :disabled="busy" @click="runNow(c.id)" class="btn">Run now</button>
+                <button type="button" :disabled="busy" @click="remove(c.id)" class="btn-warning">Delete</button>
               </td>
             </tr>
           </tbody>

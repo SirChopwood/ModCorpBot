@@ -58,13 +58,17 @@ function submit() {
   emit('save', out);
 }
 
+function formatLabel(key: string) {
+  return key.split(/(?=[A-Z])/).join(' ');
+}
+
 const inputId = (key: string) => `setting-${key}`;
 </script>
 
 <template>
   <form v-if="fields.length" @submit.prevent="submit">
     <div v-for="f in fields" :key="f.key">
-      <label :for="inputId(f.key)">{{ f.key }}</label>
+      <label :for="inputId(f.key)" class="capitalize">{{ formatLabel(f.key) }}</label>
 
       <input
         v-if="f.kind === 'boolean'"
@@ -97,7 +101,7 @@ const inputId = (key: string) => `setting-${key}`;
     </div>
 
     <p v-if="error" role="alert">{{ error }}</p>
-    <button type="submit" :disabled="disabled">Save settings</button>
+    <button type="submit" :disabled="disabled" class="btn">Save Settings</button>
   </form>
 
   <p v-else>This module has no settings.</p>

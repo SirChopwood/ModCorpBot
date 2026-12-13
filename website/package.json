@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
+    "@tailwindcss/typography": "^0.5.20",
     "drizzle-kit": "^0.31.11",
     "nitro-cloudflare-dev": "^0.2.2",
     "typescript": "^6.0.3",

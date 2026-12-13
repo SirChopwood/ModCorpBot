@@ -19,8 +19,6 @@ const eventType = ref('');
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// ───── Competition ─────
-
 const create = () => run(
   () => $fetch(`/api/admin/guilds/${guildId}/competition`, { method: 'POST', body: { name: newName.value } }),
   'Competition started.',
@@ -59,8 +57,6 @@ function end() {
   if (sure) patch({ end: true }, 'Competition ended.');
 }
 
-// ───── Teams ─────
-
 const addTeam = () => run(async () => {
   await $fetch(`/api/admin/competitions/${comp.value!.id}/teams`, { method: 'POST', body: newTeam });
   newTeam.name = '';
@@ -76,8 +72,6 @@ const removeTeam = (id: number) => run(
   'Team removed.',
 );
 
-// ───── Bot actions ─────
-
 const queue = (type: string, payload: Record<string, unknown> = {}) => run(
   () => $fetch(`/api/admin/guilds/${guildId}/actions`, { method: 'POST', body: { type, payload } }),
   'Sent to the bot. It will act within a few seconds.',
@@ -87,8 +81,13 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
 </script>
 
 <template>
+  <teleport v-if="data && comp" to="#nav-sub">
+    <NuxtLink :to="`/competition/${comp.id}`">Public page</NuxtLink>
+    <NuxtLink :to="`/admin/${guildId}/content`" v-if="data.canContent">Event content</NuxtLink>
+    <NuxtLink :to="`/admin/${guildId}/overlays`">Overlay links</NuxtLink>
+  </teleport>
+
   <section>
-    <p><NuxtLink :to="`/admin/${guildId}`">← Server</NuxtLink></p>
     <h1>Teams</h1>
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
     <p v-if="message" role="status">{{ message }}</p>
@@ -104,11 +103,6 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
 
     <template v-if="data && comp">
       <h2>{{ comp.name }}</h2>
-      <p>
-        <NuxtLink :to="`/competition/${comp.id}`">Public page</NuxtLink>
-        <template v-if="data.canContent"> · <NuxtLink :to="`/admin/${guildId}/content`">Event content</NuxtLink></template>
-        · <NuxtLink :to="`/admin/${guildId}/overlays`">Overlay links</NuxtLink>
-      </p>
 
       <h3>Settings</h3>
       <label>
@@ -156,42 +150,51 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
       </details>
 
       <h3>Teams</h3>
-      <table>
-        <thead><tr><th>Team</th><th>Points</th><th>Members</th><th>Edit</th></tr></thead>
+      <table class="w-full table-fixed border-neutral-900">
+        <thead class="stripes text-primary">
+          <tr>
+            <th class="w-1/12 min-w-fit">Team</th>
+            <th class="w-1/12 min-w-fit">Points</th>
+            <th class="w-1/12 min-w-fit">Members</th>
+            <th class="w-full min-w-fit text-end">Actions</th>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="t in data.teams" :key="t.id">
             <td><span :style="{ color: hex(t.colour) }">■</span> {{ t.name }}</td>
             <td>{{ t.points }}</td>
             <td>{{ t.members }}</td>
             <td>
-              <details>
-                <summary>Edit</summary>
-                <form @submit.prevent="saveTeam(t.id, formValues($event))">
-                  <label :for="`n${t.id}`">Name</label>
-                  <input :id="`n${t.id}`" name="name" :value="t.name">
-
-                  <label :for="`c${t.id}`">Colour</label>
-                  <input :id="`c${t.id}`" name="colour" type="color" :value="hex(t.colour)">
-
-                  <label :for="`r${t.id}`">Role ID</label>
-                  <input :id="`r${t.id}`" name="roleId" :value="t.roleId ?? ''" inputmode="numeric">
-
-                  <label :for="`ch${t.id}`">Team channel ID (events run here)</label>
-                  <input :id="`ch${t.id}`" name="channelId" :value="t.channelId ?? ''" inputmode="numeric">
-
-                  <button type="submit" :disabled="busy">Save</button>
+              <details class="ml-auto w-fit">
+                <summary class="btn list-none ml-auto">Edit</summary>
+                <form @submit.prevent="saveTeam(t.id, formValues($event))" class="flex flex-col">
+                  <div>
+                    <label :for="`n${t.id}`">Name</label>
+                    <input :id="`n${t.id}`" name="name" :value="t.name">
+                  </div>
+                  <div>
+                    <label :for="`c${t.id}`">Colour</label>
+                    <input :id="`c${t.id}`" name="colour" type="color" :value="hex(t.colour)">
+                  </div>
+                  <div>
+                    <label :for="`r${t.id}`">Role ID</label>
+                    <input :id="`r${t.id}`" name="roleId" :value="t.roleId ?? ''" inputmode="numeric">
+                  </div>
+                  <div>
+                    <label :for="`ch${t.id}`">Team channel ID (events run here)</label>
+                    <input :id="`ch${t.id}`" name="channelId" :value="t.channelId ?? ''" inputmode="numeric">
+                  </div>
+                  <ImageUpload
+                      :guild-id="guildId" label="Large image (overlays, web)" :url="t.imageLarge"
+                      @uploaded="saveTeam(t.id, { imageLarge: $event })"
+                  />
+                  <ImageUpload
+                      :guild-id="guildId" label="Small image (Discord)" :url="t.imageSmall"
+                      @uploaded="saveTeam(t.id, { imageSmall: $event })"
+                  />
+                  <button type="submit" :disabled="busy" class="btn">Save</button>
                 </form>
-
-                <ImageUpload
-                  :guild-id="guildId" label="Large image (overlays, web)" :url="t.imageLarge"
-                  @uploaded="saveTeam(t.id, { imageLarge: $event })"
-                />
-                <ImageUpload
-                  :guild-id="guildId" label="Small image (Discord)" :url="t.imageSmall"
-                  @uploaded="saveTeam(t.id, { imageSmall: $event })"
-                />
-
-                <button v-if="!t.members && !t.points" type="button" @click="removeTeam(t.id)">Remove team</button>
+                <button v-if="!t.members && !t.points" type="button" @click="removeTeam(t.id)" class="btn-warning">Remove team</button>
               </details>
             </td>
           </tr>

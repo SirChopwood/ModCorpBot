@@ -21,6 +21,21 @@ const active = computed(() => data.value?.competition.status === 'active');
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ?? '';
+
+function ordinal_suffix_of(i: number) {
+  let j = i % 10,
+      k = i % 100;
+  if (j === 1 && k !== 11) {
+    return i + "st";
+  }
+  if (j === 2 && k !== 12) {
+    return i + "nd";
+  }
+  if (j === 3 && k !== 13) {
+    return i + "rd";
+  }
+  return i + "th";
+}
 </script>
 
 <template>
@@ -33,19 +48,18 @@ const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ??
         {{ active ? 'In progress' : 'Ended' }}<template v-if="active"> · {{ connected ? 'Live' : 'Connecting…' }}</template>
       </p>
 
-      <!-- ───── Standings ───── -->
       <h2>Standings</h2>
       <table>
         <thead>
           <tr>
-            <th>#</th>
+            <th>Ranking</th>
             <th>Team</th>
             <th>Points</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(t, i) in teams" :key="t.id">
-            <td>{{ i + 1 }}</td>
+            <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
               <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24">
               <span v-else :style="{ color: hex(t.colour) }">■</span> {{ t.name }}
@@ -55,19 +69,31 @@ const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ??
         </tbody>
       </table>
 
-      <!-- ───── Graph ───── -->
       <h2>Points over time</h2>
-      <PointsGraph v-if="graph" :teams="teams" :graph="graph" />
+      <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-[800px]"/>
 
-      <!-- ───── Players ───── -->
       <h2>Top players</h2>
-      <ol>
-        <li v-for="p in data.players" :key="`${p.userId}-${p.teamId}`">
-          <NuxtLink :to="`/profile/${p.userId}`">{{ p.displayName }}</NuxtLink> ({{ teamName(p.teamId) }}): {{ p.points }}
-        </li>
-      </ol>
+      <table>
+        <thead>
+          <tr>
+            <th>Ranking</th>
+            <th>Team</th>
+            <th>User</th>
+            <th>Points</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr v-for="(p, i) in data.players" :key="`${p.userId}-${p.teamId}`">
+          <td>{{ ordinal_suffix_of(i + 1) }}</td>
+          <td>{{ teamName(p.teamId) }}</td>
+          <td>
+            <NuxtLink :to="`/profile/${p.userId}`">{{ p.displayName }}</NuxtLink>
+          </td>
+          <td>{{ p.points }}</td>
+        </tr>
+        </tbody>
+      </table>
 
-      <!-- ───── Stats ───── -->
       <h2>Quick stats</h2>
       <ul>
         <li>Lead changes: {{ data.stats.leadChanges }}</li>

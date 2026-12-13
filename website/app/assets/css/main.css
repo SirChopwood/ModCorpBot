@@ -1,9 +1,89 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
-/*
-  Theme tokens live here. Pages are delivered unstyled on purpose:
-  the owner adds the design, and only this file and the markup classes change.
-*/
 @theme {
-  --font-sans: system-ui, sans-serif;
+  --font-cabin: 'Cabin', sans-serif;
+  --font-jetbrains: 'JetBrains Mono', monospace;
+  --color-primary: #ffbb00;
+  --color-secondary: #c940af;
+  --color-secondary-dark: #5c2951;
 }
+
+body {
+  @apply bg-neutral-800 text-white font-cabin;
+  @apply prose-h1:stripes-secondary prose-h1:p-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:text-center prose-h1:w-full prose-h1:mb-4 prose-h1:rounded-md;
+  @apply prose-h2:text-2xl prose-h2:font-bold prose-h2:border-b-2 prose-h2:border-b-secondary prose-h2:w-fit prose-h2:my-4;
+  @apply prose-h3:text-xl prose-h3:font-bold prose-h3:text-secondary prose-h3:w-fit;
+  @apply prose-h4:font-bold prose-h4:w-fit;
+  @apply prose-a:btn-text;
+  @apply prose-ul:list-disc prose-ul:list-inside prose-ul:marker:text-secondary;
+  @apply prose-ol:list-decimal prose-ol:list-inside prose-ol:marker:text-secondary;
+}
+
+input,
+textarea,
+select {
+  @apply bg-neutral-950 border border-neutral-700 p-1 mx-1 my-0.5 focus:border-primary !outline-none accent-primary;
+}
+
+table {
+  @apply table-fixed border border-neutral-900;
+  thead {
+    @apply stripes text-primary;
+    tr {
+      th {
+        @apply px-2 py-1;
+      }
+    }
+  }
+  tbody {
+    tr {
+      @apply bg-neutral-950 even:bg-neutral-900;
+      td {
+        @apply px-2 py-1;
+      }
+    }
+  }
+}
+
+@utility stripes {
+  --stripe-primary: #262626;
+  --stripe-secondary: #171717;
+
+  background: repeating-linear-gradient(
+          -45deg,
+          var(--stripe-primary),
+          var(--stripe-primary) 10px,
+          var(--stripe-secondary) 10px,
+          var(--stripe-secondary) 20px
+  );
+}
+@utility stripes-primary {
+  @apply stripes;
+  --stripe-primary: #916b00;
+  --stripe-secondary: #594613;
+}
+@utility stripes-secondary {
+  @apply stripes;
+  --stripe-primary: #5c2951;
+  --stripe-secondary: #3e1736;
+}
+@utility stripes-warning {
+  @apply stripes;
+  --stripe-primary: rgba(179, 23, 23, 0.5);
+  --stripe-secondary: rgba(103, 0, 0, 0.5);
+  box-shadow: 0 0 50px 0 var(--stripe-primary);
+}
+
+@utility btn-text {
+  @apply text-white hover:text-primary hover:underline transition-all duration-200 ease-in-out cursor-pointer;
+}
+
+@utility btn {
+  @apply w-fit px-4 py-1 border bg-neutral-950 border-secondary-dark rounded-md text-secondary hover:bg-secondary-dark hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
+}
+
+@utility btn-warning {
+  @apply btn border-red-800 text-red-600 hover:bg-red-800;
+}
+
