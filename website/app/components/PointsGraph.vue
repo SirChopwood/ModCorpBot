@@ -1,12 +1,6 @@
 <script setup lang="ts">
-/**
- * Cumulative points per team over time, drawn with Chart.js.
- *
- * Lines use each team's own colour (colour follows the team). Names are labelled at the line ends
- * and in the legend, so identity never relies on colour alone. Hovering anywhere shows a crosshair
- * and every team's total at that moment, highest first.
- */
 import type { Chart, ChartDataset, Plugin } from 'chart.js';
+import {ensureContrast} from "~/utils/colourContrast.ts";
 
 interface Team {
   id: number;
@@ -24,7 +18,6 @@ const props = withDefaults(defineProps<{
   graph: Graph;
   height?: number;
   legend?: boolean;
-  /** Base font size in pixels. Overlays pass a bigger one so it reads on stream. */
   fontSize?: number;
 }>(), { height: 260, legend: true, fontSize: 12 });
 
@@ -34,10 +27,7 @@ type LineChart = Chart<'line', Point[]>;
 const canvas = ref<HTMLCanvasElement | null>(null);
 const enoughData = computed(() => props.graph.buckets.length >= 2);
 
-// Chart.js must not be made reactive (Vue's proxies break it), so it lives in a plain variable.
 let chart: LineChart | null = null;
-
-// ───── Helpers ─────
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -49,7 +39,6 @@ function teamFor(id: number) {
   return props.teams.find((t) => t.id === id);
 }
 
-/** The text colour around the chart, so it matches the page (and the white overlay text). */
 function inkColour() {
   return canvas.value ? getComputedStyle(canvas.value).color : '#000';
 }
@@ -63,7 +52,6 @@ function faded(colour: string, alpha: number) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Latest total per team, highest first: used for the screen-reader table. */
 const latest = computed(() => props.graph.series
   .map((s) => ({
     id: s.teamId,
@@ -72,12 +60,10 @@ const latest = computed(() => props.graph.series
   }))
   .sort((a, b) => b.points - a.points));
 
-// ───── Data ─────
-
 function datasets(): ChartDataset<'line', Point[]>[] {
   return props.graph.series.map((s) => {
     const team = teamFor(s.teamId);
-    const colour = hex(team?.colour ?? 0x888888);
+    const colour = ensureContrast(hex(team?.colour ?? 0x888888));
     const last = s.points.length - 1;
 
     return {
@@ -97,7 +83,6 @@ function datasets(): ChartDataset<'line', Point[]>[] {
   });
 }
 
-// ───── Plugins ─────
 
 /** A vertical line under the pointer, so it is clear which moment the tooltip describes. */
 const crosshair: Plugin<'line'> = {
@@ -131,7 +116,7 @@ const endLabels: Plugin<'line'> = {
       const point = meta.data[meta.data.length - 1];
       const value = (ds.data[ds.data.length - 1] as Point | undefined)?.y ?? 0;
 
-      return { label: `${ds.label} ${value}`, x: point?.x ?? 0, y: point?.y ?? 0, hidden: !point || meta.hidden };
+      return { label: `${value}`, x: point?.x ?? 0, y: point?.y ?? 0, hidden: !point || meta.hidden };
     });
 
     const sorted = ends.filter((e) => !e.hidden).sort((a, b) => a.y - b.y);
@@ -151,8 +136,6 @@ const endLabels: Plugin<'line'> = {
     c.ctx.restore();
   },
 };
-
-// ───── Chart ─────
 
 async function createChart() {
   if (!canvas.value || !enoughData.value) return;
@@ -174,7 +157,7 @@ async function createChart() {
       animation: false,
 
       // Room on the right for the end labels.
-      layout: { padding: { right: props.fontSize * 9, top: 4 } },
+      layout: { padding: { right: props.fontSize * 5, top: 4 } },
 
       // Hovering anywhere picks the nearest moment and shows every team at it.
       interaction: { mode: 'index', intersect: false },
@@ -225,7 +208,6 @@ function destroyChart() {
   chart = null;
 }
 
-/** Live updates change the graph in place; redraw without animation. */
 async function refreshChart() {
   if (!enoughData.value) {
     destroyChart();

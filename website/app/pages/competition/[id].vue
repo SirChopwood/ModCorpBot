@@ -44,10 +44,6 @@ function ordinal_suffix_of(i: number) {
 
     <template v-if="data">
       <h1>{{ data.competition.name }}</h1>
-      <p>
-        {{ active ? 'In progress' : 'Ended' }}<template v-if="active"> · {{ connected ? 'Live' : 'Connecting…' }}</template>
-      </p>
-
       <h2>Standings</h2>
       <table>
         <thead>
@@ -70,7 +66,7 @@ function ordinal_suffix_of(i: number) {
       </table>
 
       <h2>Points over time</h2>
-      <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-[800px]"/>
+      <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-[800px] bg-neutral-900 text-white py-2 pl-4"/>
 
       <h2>Top players</h2>
       <table>

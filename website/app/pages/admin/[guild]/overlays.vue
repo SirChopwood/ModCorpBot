@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {openLink} from "~/utils/buttons.ts";
+
 definePageMeta({ middleware: 'auth' });
 
 const guildId = useRoute().params.guild as string;
@@ -33,7 +35,6 @@ async function copy(url: string) {
 
 <template>
   <section>
-    <p><NuxtLink :to="`/admin/${guildId}`">← Server</NuxtLink></p>
     <h1>Overlay links</h1>
 
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
@@ -72,21 +73,21 @@ async function copy(url: string) {
           <tr>
             <th>Overlay</th>
             <th>Label</th>
-            <th>Link</th>
-            <th />
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="l in data.links" :key="l.id">
             <td>{{ l.type }}</td>
             <td>{{ l.label }}</td>
-            <td>
+            <td class="flex gap-4">
               <template v-if="l.revoked">Revoked</template>
               <template v-else>
-                <a :href="l.url" target="_blank" rel="noopener">Open</a> <button type="button" @click="copy(l.url)">Copy</button>
+                <button type="button" @click="openLink(l.url, true)" class="btn-positive">Open</button>
+                <button type="button" @click="copy(l.url)" class="btn">Copy</button>
+                <button type="button" @click="revoke(l.id)" class="btn-negative">Revoke</button>
               </template>
             </td>
-            <td><button v-if="!l.revoked" type="button" @click="revoke(l.id)">Revoke</button></td>
           </tr>
         </tbody>
       </table>

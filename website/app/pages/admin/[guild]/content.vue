@@ -16,7 +16,7 @@ watchEffect(() => {
 });
 
 const draft = reactive<Record<string, string>>({});
-const reward = ref(10);
+const reward = ref(1);
 const credit = ref('');
 const csv = ref('');
 const sheet = ref('');
@@ -96,56 +96,84 @@ async function onCsvFile(e: Event) {
 
       <template v-if="current">
         <p>{{ current.description }}</p>
-
-        <label for="reward">Points for new content</label>
-        <input id="reward" v-model.number="reward" type="number" min="0">
-
         <h2>Add one</h2>
-        <form @submit.prevent="add">
-          <div v-for="f in current.fields" :key="f.key">
-            <label :for="`f-${f.key}`">
-              {{ f.label }}<template v-if="f.type === 'list'"> (separate with |)</template>
-            </label>
-
-            <template v-if="f.type === 'image'">
-              <input :id="`f-${f.key}`" v-model="draft[f.key]" type="text" placeholder="https://… or upload below" :required="f.required">
-              <ImageUpload :guild-id="guildId" :label="`Upload ${f.label.toLowerCase()}`" @uploaded="draft[f.key] = $event" />
-            </template>
-            <textarea v-else-if="f.type === 'textarea'" :id="`f-${f.key}`" v-model="draft[f.key]" :required="f.required" />
-            <input v-else :id="`f-${f.key}`" v-model="draft[f.key]" :required="f.required">
-
-            <small v-if="f.help">{{ f.help }}</small>
+        <form @submit.prevent="add" class="bg-neutral-900 p-2 flex flex-col gap-4 w-fit border border-neutral-700">
+          <div class="flex items-center gap-2">
+            <div class="flex flex-col w-full max-w-64">
+              <label for="reward" class="block w-full max-w-64">Reward</label>
+              <small>Number of points to award completing this event.</small>
+            </div>
+            <input id="reward" v-model.number="reward" type="number" min="0">
           </div>
 
-          <label for="credit">Author</label>
-          <input id="credit" v-model="credit" maxlength="80">
-          <small>Shown in small text on the event message.</small>
+          <div v-for="f in current.fields" :key="f.key" class="flex items-center gap-2">
+            <div class="flex flex-col w-full max-w-64">
+              <label :for="`f-${f.key}`" class="block w-full max-w-64">
+                {{ f.label }}<template v-if="f.type === 'list'"> (separate with |)</template>
+              </label>
+              <small v-if="f.help">{{ f.help }}</small>
+            </div>
 
-          <button type="submit" :disabled="busy">Add</button>
+            <div v-if="f.type === 'image'" class="flex flex-row">
+              <input :id="`f-${f.key}`" v-model="draft[f.key]" type="text" placeholder="https://… or upload below" :required="f.required" class="w-full">
+              <ImageUpload :guild-id="guildId" :label="`Upload ${f.label.toLowerCase()}`" @uploaded="draft[f.key] = $event" />
+            </div>
+
+            <textarea v-else-if="f.type === 'textarea'" :id="`f-${f.key}`" v-model="draft[f.key]" :required="f.required" class="w-full"/>
+
+            <input v-else :id="`f-${f.key}`" v-model="draft[f.key]" :required="f.required" class="w-full">
+            </div>
+
+          <div class="flex items-center gap-2">
+            <div class="flex flex-col w-full max-w-64">
+              <label for="credit">Author</label>
+              <small>Shown in small text on the event message.</small>
+            </div>
+            <input id="credit" v-model="credit" maxlength="80" class="w-full">
+          </div>
+
+          <button type="submit" :disabled="busy" class="btn">Add</button>
         </form>
 
         <h2>Import</h2>
-        <p>
-          First row names the columns: <code>{{ importHeader }}</code>.
-          Author and Reward Points are optional; empty cells use the points above.
-          <template v-if="hasListField">Use | between list values.</template>
-        </p>
+        <details>
+          <summary>Show Column Headers</summary>
+          <div>
+            First row names the columns:
+            <ul>
+              <li v-for="col of importHeader.split(',')">
+                {{col}}
+              </li>
+            </ul>
+          </div>
+        </details>
 
-        <form @submit.prevent="importRows({ sheet })">
-          <label for="sheet">Google Sheet link (shared as "Anyone with the link can view")</label>
-          <input id="sheet" v-model="sheet" type="url" required>
-          <button type="submit" :disabled="busy">Import sheet</button>
-        </form>
+        Author and Reward Points are optional; empty cells use the points above.
+        <template v-if="hasListField">Use | between list values.</template>
+        <div class="bg-neutral-900 p-2 flex flex-col gap-4 w-fit border border-neutral-700">
+          <form @submit.prevent="importRows({ sheet })" class="flex gap-4">
+            <div class="flex flex-col w-full max-w-64">
+              <label for="sheet" class="flex flex-col w-full max-w-64 h-fit">
+                Google Sheet link
+              </label>
+              <small>Shared as "Anyone with the link can view"</small>
+            </div>
+            <input id="sheet" v-model="sheet" type="url" required>
+            <button type="submit" :disabled="busy" class="btn">Import sheet</button>
+          </form>
 
-        <form @submit.prevent="importRows({ csv })">
-          <label for="csv-file">CSV file</label>
-          <input id="csv-file" type="file" accept=".csv,text/csv" @change="onCsvFile">
+          <form @submit.prevent="importRows({ csv })" class="flex gap-4" >
+            <label for="csv-file" class="flex flex-col w-full max-w-64 h-fit">CSV file</label>
+            <input id="csv-file" type="file" accept=".csv,text/csv" @change="onCsvFile">
+            <button type="submit" :disabled="busy || !csv" class="btn">Import CSV</button>
+          </form>
 
-          <label for="csv">or paste CSV</label>
-          <textarea id="csv" v-model="csv" rows="6" />
-
-          <button type="submit" :disabled="busy || !csv">Import CSV</button>
-        </form>
+          <form @submit.prevent="importRows({ csv })" class="flex gap-4 items-center">
+            <label for="csv" class="flex flex-col w-full max-w-64 h-fit">Paste CSV</label>
+            <textarea id="csv" v-model="csv" rows="6" />
+            <button type="submit" :disabled="busy || !csv" class="btn">Import CSV</button>
+          </form>
+        </div>
 
         <h2>{{ data.content.length }} items</h2>
         <p>
@@ -162,7 +190,7 @@ async function onCsvFile(e: Event) {
               <th>Used</th>
               <th>Success</th>
               <th>Last used</th>
-              <th />
+              <th class="text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -174,8 +202,8 @@ async function onCsvFile(e: Event) {
               <td :title="`${c.answered} answers`">{{ c.successRate === null ? '–' : `${c.successRate}%` }}</td>
               <td>{{ lastUsed(c.lastUsedAt) }}</td>
               <td class="flex gap-4">
-                <button type="button" :disabled="busy" @click="runNow(c.id)" class="btn">Run now</button>
-                <button type="button" :disabled="busy" @click="remove(c.id)" class="btn-warning">Delete</button>
+                <button type="button" :disabled="busy" @click="runNow(c.id)" class="btn-positive">Run now</button>
+                <button type="button" :disabled="busy" @click="remove(c.id)" class="btn-negative">Delete</button>
               </td>
             </tr>
           </tbody>

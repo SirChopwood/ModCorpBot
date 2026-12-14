@@ -81,13 +81,13 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
 </script>
 
 <template>
-  <teleport v-if="data && comp" to="#nav-sub">
-    <NuxtLink :to="`/competition/${comp.id}`">Public page</NuxtLink>
-    <NuxtLink :to="`/admin/${guildId}/content`" v-if="data.canContent">Event content</NuxtLink>
-    <NuxtLink :to="`/admin/${guildId}/overlays`">Overlay links</NuxtLink>
-  </teleport>
-
   <section>
+    <teleport v-if="data && comp" to="#nav-sub" defer>
+      <NuxtLink :to="`/competition/${comp.id}`">Public page</NuxtLink>
+      <NuxtLink :to="`/admin/${guildId}/content`" v-if="data.canContent">Event content</NuxtLink>
+      <NuxtLink :to="`/admin/${guildId}/overlays`">Overlay links</NuxtLink>
+    </teleport>
+
     <h1>Teams</h1>
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
     <p v-if="message" role="status">{{ message }}</p>
@@ -194,7 +194,7 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
                   />
                   <button type="submit" :disabled="busy" class="btn">Save</button>
                 </form>
-                <button v-if="!t.members && !t.points" type="button" @click="removeTeam(t.id)" class="btn-warning">Remove team</button>
+                <button v-if="!t.members && !t.points" type="button" @click="removeTeam(t.id)" class="btn-negative">Remove team</button>
               </details>
             </td>
           </tr>

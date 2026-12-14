@@ -23,7 +23,11 @@ body {
 input,
 textarea,
 select {
-  @apply bg-neutral-950 border border-neutral-700 p-1 mx-1 my-0.5 focus:border-primary !outline-none accent-primary;
+  @apply min-w-20 bg-neutral-950 border border-neutral-700 p-1 mx-1 my-0.5 focus:border-primary !outline-none accent-primary;
+}
+
+input[type="checkbox"] {
+  @apply min-w-fit;
 }
 
 table {
@@ -80,10 +84,14 @@ table {
 }
 
 @utility btn {
-  @apply w-fit px-4 py-1 border bg-neutral-950 border-secondary-dark rounded-md text-secondary hover:bg-secondary-dark hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
+  @apply min-w-fit w-fit h-fit px-4 py-1 border bg-neutral-950 border-secondary-dark rounded-md text-secondary hover:bg-secondary-dark hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
 }
 
-@utility btn-warning {
+@utility btn-negative {
   @apply btn border-red-800 text-red-600 hover:bg-red-800;
+}
+
+@utility btn-positive {
+  @apply btn border-green-800 text-green-600 hover:bg-green-800;
 }
 

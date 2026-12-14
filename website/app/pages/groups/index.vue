@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {openLink} from "~/utils/buttons.ts";
+
 definePageMeta({ middleware: 'auth' });
 
 const { data: groups } = await useFetch('/api/groups');
@@ -27,22 +29,23 @@ async function create() {
       and admins can grant permissions to managed groups.
     </p>
 
-    <!-- ───── Your groups ───── -->
     <table>
       <thead>
         <tr>
           <th>Group</th>
-          <th>Mode</th>
+          <th>Type</th>
           <th>Members</th>
-          <th>You</th>
+          <th>Your Role</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="g in groups" :key="g.id">
-          <td><NuxtLink :to="`/groups/${g.id}`">{{ g.name }}</NuxtLink></td>
+          <td>{{ g.name }}</td>
           <td>{{ g.mode }}</td>
           <td>{{ g.members }}</td>
           <td>{{ g.myRole ?? '-' }}</td>
+          <td><button type="button" @click="openLink(`/groups/${g.id}`)" class="btn">Edit</button></td>
         </tr>
         <tr v-if="!groups?.length">
           <td colspan="4">No groups yet.</td>
@@ -50,7 +53,6 @@ async function create() {
       </tbody>
     </table>
 
-    <!-- ───── New group ───── -->
     <h2>New group</h2>
     <form @submit.prevent="create">
       <label for="group-name">Name</label>
@@ -65,7 +67,7 @@ async function create() {
         <option value="open">Open: any member adds people</option>
       </select>
 
-      <button type="submit">Create</button>
+      <button type="submit" class="btn">Create</button>
       <p v-if="message" role="alert">{{ message }}</p>
     </form>
   </section>
