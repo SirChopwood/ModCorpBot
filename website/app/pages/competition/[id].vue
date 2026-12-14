@@ -39,21 +39,27 @@ function ordinal_suffix_of(i: number) {
 </script>
 
 <template>
-  <section>
+  <h1 v-if="data">{{ data.competition.name }}</h1>
+  <section class="flex flex-col md:flex-row md:flex-wrap gap-12 justify-between max-w-[1000px] mx-auto">
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
     <template v-if="data">
-      <h1>{{ data.competition.name }}</h1>
-      <h2>Standings</h2>
-      <table>
-        <thead>
+      <div class="flex flex-col w-full items-center">
+        <h2>Points over time</h2>
+        <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-full w-[1000px] max-h-[600px] bg-neutral-900 text-white py-2 pl-4"/>
+      </div>
+
+      <div class="flex flex-col">
+        <h2>Standings</h2>
+        <table>
+          <thead>
           <tr>
             <th>Ranking</th>
             <th>Team</th>
             <th>Points</th>
           </tr>
-        </thead>
-        <tbody>
+          </thead>
+          <tbody>
           <tr v-for="(t, i) in teams" :key="t.id">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
@@ -62,41 +68,43 @@ function ordinal_suffix_of(i: number) {
             </td>
             <td>{{ t.points }}</td>
           </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
 
-      <h2>Points over time</h2>
-      <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-[800px] bg-neutral-900 text-white py-2 pl-4"/>
-
-      <h2>Top players</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Ranking</th>
-            <th>Team</th>
-            <th>User</th>
-            <th>Points</th>
+      <div class="flex flex-col">
+        <h2>Top players</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Ranking</th>
+              <th>Team</th>
+              <th>User</th>
+              <th>Points</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr v-for="(p, i) in data.players" :key="`${p.userId}-${p.teamId}`">
+            <td>{{ ordinal_suffix_of(i + 1) }}</td>
+            <td>{{ teamName(p.teamId) }}</td>
+            <td>
+              <NuxtLink :to="`/profile/${p.userId}`">{{ p.displayName }}</NuxtLink>
+            </td>
+            <td>{{ p.points }}</td>
           </tr>
-        </thead>
-        <tbody>
-        <tr v-for="(p, i) in data.players" :key="`${p.userId}-${p.teamId}`">
-          <td>{{ ordinal_suffix_of(i + 1) }}</td>
-          <td>{{ teamName(p.teamId) }}</td>
-          <td>
-            <NuxtLink :to="`/profile/${p.userId}`">{{ p.displayName }}</NuxtLink>
-          </td>
-          <td>{{ p.points }}</td>
-        </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
 
-      <h2>Quick stats</h2>
-      <ul>
-        <li>Lead changes: {{ data.stats.leadChanges }}</li>
-        <li v-for="s in data.stats.lastHour" :key="s.teamId">
-          {{ teamName(s.teamId) }}: {{ s.points }} points in the last hour
-        </li>
-      </ul>
+      <div class="flex flex-col">
+        <h2>Quick stats</h2>
+        <ul>
+          <li>Lead changes: {{ data.stats.leadChanges }}</li>
+          <li v-for="s in data.stats.lastHour" :key="s.teamId">
+            {{ teamName(s.teamId) }}: {{ s.points }} points in the last hour
+          </li>
+        </ul>
+      </div>
     </template>
   </section>
 </template>
