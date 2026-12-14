@@ -40,18 +40,18 @@ function ordinal_suffix_of(i: number) {
 
 <template>
   <h1 v-if="data">{{ data.competition.name }}</h1>
-  <section class="flex flex-col md:flex-row md:flex-wrap gap-12 justify-between max-w-[1000px] mx-auto">
+  <section class="grid grid-cols-1 sm:grid-cols-2 gap-12 justify-between max-w-[1000px] mx-auto">
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
     <template v-if="data">
-      <div class="flex flex-col w-full items-center">
+      <div class="flex flex-col w-full items-center col-span-full">
         <h2>Points over time</h2>
         <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-full w-[1000px] max-h-[600px] bg-neutral-900 text-white py-2 pl-4"/>
       </div>
 
-      <div class="flex flex-col">
+      <div class="flex flex-col col-1 row-2">
         <h2>Standings</h2>
-        <table>
+        <table class="w-full">
           <thead>
           <tr>
             <th>Ranking</th>
@@ -72,9 +72,9 @@ function ordinal_suffix_of(i: number) {
         </table>
       </div>
 
-      <div class="flex flex-col">
+      <div class="flex flex-col col-2 row-start-2 row-end-3">
         <h2>Top players</h2>
-        <table>
+        <table class="w-full">
           <thead>
             <tr>
               <th>Ranking</th>
@@ -96,7 +96,7 @@ function ordinal_suffix_of(i: number) {
         </table>
       </div>
 
-      <div class="flex flex-col">
+      <div class="flex flex-col col-1 row-3">
         <h2>Quick stats</h2>
         <ul>
           <li>Lead changes: {{ data.stats.leadChanges }}</li>
