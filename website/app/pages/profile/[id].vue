@@ -13,6 +13,13 @@ const { data, error } = await useFetch(`/api/public/profiles/${id}`);
 
 useHead({ title: () => data.value?.user.displayName ?? 'Profile' });
 
+const isMyProfile = computed(() => {
+  if (user.value && data.value) {
+    if (user.value.id === data.value.user.id) return true
+  }
+  return false
+})
+
 const date = (at: string | number | Date) => new Date(at).toLocaleDateString();
 
 /** Icons are either an emoji or an image URL. */
@@ -23,7 +30,7 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
   <section>
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
-    <template v-if="data && user.id === data.user.id" v-for="c in data.competitions">
+    <template v-if="isMyProfile" v-for="c in data?.competitions">
       <NuxtLink v-if="c.status === 'active'" :key="c.competitionId" :to="`/competition/${c.competitionId}`" >
         <h1 class="!rounded-b-none !mb-0">
           Active Competition: {{ c.name }}
@@ -39,7 +46,7 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
         </div>
         <h1 class="rounded-t-none">{{ data.user.displayName }}</h1>
         <p>Member since {{ date(data.user.since) }}</p>
-        <div v-if="loggedIn" class="flex flex-col items-center gap-2 my-2">
+        <div v-if="isMyProfile" class="flex flex-col items-center gap-2 my-2">
           <ThemeButton v-if="user?.discordId"
                        @click="signOut"
                        left-icon="lineicons:discord"
