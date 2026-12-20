@@ -1,40 +1,70 @@
 <script setup lang="ts">
-const { loggedIn, user } = useUserSession();
+import ThemeButton from "~/components/generic/ThemeButton.vue";
+
+const { loggedIn, user, clear } = useUserSession();
 const route = useRoute();
 
 const loginFailed = computed(() => route.query.login === 'failed');
+
+async function signOut() {
+  await clear();
+  await navigateTo('/');
+}
 </script>
 
 <template>
   <section class="text-center flex flex-col justify-center items-center">
-    <h1>ModCorpBot</h1>
+    <h1>Welcome to ModCorp</h1>
 
     <p v-if="loginFailed" role="alert" class="stripes-warning">Sign-in did not work. Please try again.</p>
 
     <template v-if="!loggedIn">
-      <p>Sign in to manage servers, groups and requests.</p>
-      <p>
-        <a href="/auth/discord">Sign in with Discord</a>
-        <a href="/auth/twitch">Sign in with Twitch</a>
-      </p>
+      <h2>Sign in</h2>
+      <div class="flex flex-col items-center gap-2">
+        <ThemeButton link="/auth/discord"
+                     left-icon="lineicons:discord"
+                     style="--theme: #E0E3FF; --theme-dark: #5865F2;">
+          Sign in via Discord
+        </ThemeButton>
+        <ThemeButton link="/auth/twitch"
+                     left-icon="lineicons:twitch"
+                     style="--theme: #ffffff; --theme-dark: #9146FF;">
+          Sign in via Twitch
+        </ThemeButton>
+      </div>
     </template>
 
     <template v-else>
-      <p class="text-lg text-primary">Signed in as {{ user?.displayName }}.</p>
+      <h2>Signed in as {{ user?.displayName }}</h2>
+      <div class="flex flex-col items-center gap-2">
+        <p class="italic">Click below to sign out.</p>
+        <p class="italic">You will be automatically logged out after 30 days.</p>
+        <ThemeButton v-if="user?.discordId"
+                     @click="signOut"
+                     left-icon="lineicons:discord"
+                     style="--theme: #E0E3FF; --theme-dark: #5865F2;">
+          ID: {{ user?.discordId }}
+        </ThemeButton>
+        <ThemeButton v-else
+                     link="/auth/discord"
+                     left-icon="lineicons:discord"
+                     style="--theme: #E0E3FF; --theme-dark: #5865F2;">
+          Link Discord
+        </ThemeButton>
 
-      <h2>Linked accounts</h2>
-      <ul>
-        <li>
-          Discord:
-          <span v-if="user?.discordId">linked</span>
-          <a v-else href="/auth/discord">Link Discord</a>
-        </li>
-        <li>
-          Twitch:
-          <span v-if="user?.twitchLogin">{{ user.twitchLogin }}</span>
-          <a v-else href="/auth/twitch">Link Twitch</a>
-        </li>
-      </ul>
+        <ThemeButton v-if="user?.twitchLogin"
+                     @click="signOut"
+                     left-icon="lineicons:twitch"
+                     style="--theme: #ffffff; --theme-dark: #9146FF;">
+          ID: {{ user?.twitchId }}
+        </ThemeButton>
+        <ThemeButton v-else
+                     link="/auth/twitch"
+                     left-icon="lineicons:twitch"
+                     style="--theme: #ffffff; --theme-dark: #9146FF;">
+          Link Twitch
+        </ThemeButton>
+      </div>
     </template>
   </section>
 </template>
