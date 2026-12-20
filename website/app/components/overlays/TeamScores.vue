@@ -21,14 +21,13 @@ const teamImage = (t: { imageLarge?: string | null; imageSmall?: string | null }
   return t.imageLarge || t.imageSmall;
 }
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 </script>
 
 <template>
   <div ref="Scoreboard" v-if="teamsCycleValue" class="fixed bottom-0 right-0 w-96 h-52">
     <nuxt-img src="/images/overlays/score/ScoreboardBackground2.png" class="absolute bottom-0 right-0"/>
-    <div class="absolute top-16 -mt-1 right-6 w-28 h-8 -skew-x-12 opacity-80 text-center text-3xl content-center" :style="'color: '+hex(teamsCycleValue.colour)">
+    <div class="absolute top-16 -mt-1 right-6 w-28 h-8 -skew-x-12 opacity-80 text-center text-3xl content-center" :style="'color: '+hexColour(teamsCycleValue.colour)">
       {{teamsCycleValue.name}}
     </div>
     <img :src="teamImage(teamsCycleValue) ?? undefined" class="absolute bottom-3 left-2 size-5 skew-y-6 -skew-x-12 opacity-80"/>

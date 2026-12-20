@@ -29,7 +29,6 @@ const enoughData = computed(() => props.graph.buckets.length >= 2);
 
 let chart: LineChart | null = null;
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 function time(ms: number) {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -63,7 +62,7 @@ const latest = computed(() => props.graph.series
 function datasets(): ChartDataset<'line', Point[]>[] {
   return props.graph.series.map((s) => {
     const team = teamFor(s.teamId);
-    const colour = ensureContrast(hex(team?.colour ?? 0x888888));
+    const colour = ensureContrast(hexColour(team?.colour ?? 0x888888));
     const last = s.points.length - 1;
 
     return {

@@ -20,7 +20,6 @@ const props = defineProps<{
   announcement: string;
 }>();
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 const clampPercent = (n: number) => Math.min(100, Math.max(0, n));
 
@@ -158,7 +157,7 @@ const hasBanner = computed(() => {
             v-for="t in fills"
             :key="t.teamId"
             class="fill"
-            :style="{ width: `${t.percent}%`, zIndex: t.layer, '--team': hex(t.colour) }"
+            :style="{ width: `${t.percent}%`, zIndex: t.layer, '--team': hexColour(t.colour) }"
           />
         </div>
 
@@ -167,7 +166,7 @@ const hasBanner = computed(() => {
             v-for="m in markers"
             :key="m.teamId"
             class="marker"
-            :style="{ left: `${m.percent}%`, '--row': m.row, '--shift': `${-m.percent}%`, '--team': hex(m.colour) }"
+            :style="{ left: `${m.percent}%`, '--row': m.row, '--shift': `${-m.percent}%`, '--team': hexColour(m.colour) }"
           >
             <span class="arrow" aria-hidden="true">▲</span>
             <span class="name"><span class="team-name">{{ m.name }}</span> {{ m.percentText }}</span>

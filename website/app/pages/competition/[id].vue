@@ -19,7 +19,6 @@ useHead({ title: () => data.value?.competition.name ?? 'Competition' });
 
 const active = computed(() => data.value?.competition.status === 'active');
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ?? '';
 
 function ordinal_suffix_of(i: number) {
@@ -64,7 +63,7 @@ function ordinal_suffix_of(i: number) {
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
               <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24">
-              <span v-else :style="{ color: hex(t.colour) }">■</span> {{ t.name }}
+              <span v-else :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}
             </td>
             <td>{{ t.points }}</td>
           </tr>
