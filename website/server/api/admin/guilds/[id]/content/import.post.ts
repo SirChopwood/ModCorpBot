@@ -7,43 +7,16 @@
 
 const MAX_ROWS = 2000;
 
-/** Turns a Google Sheets link into its CSV export link. Only Google Sheets, so this cannot fetch arbitrary addresses. */
-function sheetCsvUrl(link: string) {
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    throw createError({ statusCode: 400, message: 'That is not a valid link' });
-  }
-
-  const match = url.hostname === 'docs.google.com' && url.pathname.match(/^\/spreadsheets\/d\/([\w-]+)/);
-  if (!match) throw createError({ statusCode: 400, message: 'Use a Google Sheets link (docs.google.com/spreadsheets/...)' });
-
-  const gid = url.hash.match(/gid=(\d+)/)?.[1] ?? url.searchParams.get('gid') ?? '0';
-  return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv&gid=${gid}`;
-}
-
-async function readSheet(link: string) {
-  const res = await fetch(sheetCsvUrl(link), { redirect: 'follow' });
-  const isCsv = (res.headers.get('content-type') ?? '').includes('csv');
-  if (!res.ok || !isCsv) {
-    throw createError({ statusCode: 400, message: 'Could not read that sheet. Share it as "Anyone with the link can view".' });
-  }
-  return res.text();
-}
-
 export default defineEventHandler(async (event) => {
   const guildId = getRouterParam(event, 'id')!;
   const user = await requirePermission(event, guildId, TEAMS_CONTENT);
   const db = useDB(event);
-  const body = await readBody<{ type: string; csv?: string; sheet?: string; reward?: number }>(event);
+  const body = await readBody<ImportSource & { type: string; reward?: number }>(event);
 
   const type = (await eventTypes(db)).find((t) => t.name === body.type);
   if (!type) throw createError({ statusCode: 400, message: 'Unknown event type' });
 
-  const text = body.sheet ? await readSheet(body.sheet) : (body.csv ?? '');
-  const rows = parseCsv(text);
-  if (rows.length < 2) throw createError({ statusCode: 400, message: 'Expected a header row and at least one row of content' });
+  const rows = await readImportRows(body);
 
   // Work out which column holds what.
   const header = rows[0]!.map(columnKey);

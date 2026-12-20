@@ -36,8 +36,15 @@ export async function ensureDiscordUser(db: DB, ref: DiscordUserRef) {
 
     if (!usernameChanged && !avatarChanged) return existing;
 
+    // Imported people have no username until Discord tells us who they are; their name may be a placeholder.
+    const imported = existing.discordUsername === null;
+
     const [updated] = await db.update(schema.users)
-      .set({ discordUsername: ref.username, avatar: ref.avatar ?? existing.avatar })
+      .set({
+        discordUsername: ref.username,
+        displayName: imported ? ref.displayName ?? ref.username : existing.displayName,
+        avatar: ref.avatar ?? existing.avatar,
+      })
       .where(eq(schema.users.id, existing.id))
       .returning();
 
