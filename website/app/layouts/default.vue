@@ -33,10 +33,10 @@ watch(guildId, (id) => {
         <NuxtLink to="/groups" v-if="loggedIn" class="btn-text">User Groups</NuxtLink>
       </div>
       <div id="nav-account" class="flex items-center px-4 py-2 gap-8 ml-auto justify-between w-full sm:w-fit sm:text-nowrap">
-        <div v-if="loggedIn" class="flex gap-2 items-center">
+        <NuxtLink v-if="loggedIn" :to="'/profile/' + user?.id" class="flex gap-2 items-center">
             <img :src="user?.avatar ?? undefined" class="size-6 sm:size-8">
             {{ user?.displayName }}
-        </div>
+        </NuxtLink>
         <button v-if="loggedIn" type="button" @click="signOut" class="btn-text">Sign out</button>
       </div>
     </nav>

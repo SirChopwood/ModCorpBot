@@ -1,5 +1,13 @@
 <script setup lang="ts">
+import ThemeButton from "~/components/generic/ThemeButton.vue";
+
 const id = useRoute().params.id as string;
+const { loggedIn, user, clear } = useUserSession();
+
+async function signOut() {
+  await clear();
+  await navigateTo('/');
+}
 
 const { data, error } = await useFetch(`/api/public/profiles/${id}`);
 
@@ -15,13 +23,49 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
   <section>
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
-    <div v-if="data" class="flex flex-col sm:flex-row-reverse justify-between flex-nowrap">
+    <template v-if="data && user.id === data.user.id" v-for="c in data.competitions">
+      <NuxtLink v-if="c.status === 'active'" :key="c.competitionId" :to="`/competition/${c.competitionId}`" >
+        <h1 class="!rounded-b-none !mb-0">
+          Active Competition: {{ c.name }}
+        </h1>
+      </NuxtLink>
+      <div class="stripes !rounded-b-md text-center p-1">You currently have {{ c.points }} points</div>
+    </template>
+
+    <div v-if="data" class="page-centered flex flex-col sm:flex-row-reverse justify-between flex-nowrap">
       <div class="flex flex-col justify-center items-center">
         <div class="w-full sm:w-64 bg-neutral-900 p-2 rounded-t-md overflow-hidden">
           <img v-if="data.user.avatar" :src="data.user.avatar" alt="" class="w-full aspect-square mx-auto">
         </div>
         <h1 class="rounded-t-none">{{ data.user.displayName }}</h1>
         <p>Member since {{ date(data.user.since) }}</p>
+        <div v-if="loggedIn" class="flex flex-col items-center gap-2 my-2">
+          <ThemeButton v-if="user?.discordId"
+                       @click="signOut"
+                       left-icon="lineicons:discord"
+                       style="--theme: #E0E3FF; --theme-dark: #5865F2;">
+            ID: {{ user?.discordId }}
+          </ThemeButton>
+          <ThemeButton v-else
+                       link="/auth/discord"
+                       left-icon="lineicons:discord"
+                       style="--theme: #E0E3FF; --theme-dark: #5865F2;">
+            Link Discord
+          </ThemeButton>
+
+          <ThemeButton v-if="user?.twitchLogin"
+                       @click="signOut"
+                       left-icon="lineicons:twitch"
+                       style="--theme: #ffffff; --theme-dark: #9146FF;">
+            ID: {{ user?.twitchId }}
+          </ThemeButton>
+          <ThemeButton v-else
+                       link="/auth/twitch"
+                       left-icon="lineicons:twitch"
+                       style="--theme: #ffffff; --theme-dark: #9146FF;">
+            Link Twitch
+          </ThemeButton>
+        </div>
       </div>
       <div>
         <h2>Competitions</h2>
@@ -32,7 +76,10 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
         <p v-if="!data.competitions.length">No points yet.</p>
         <ul>
           <li v-for="c in data.competitions" :key="c.competitionId">
-            <NuxtLink :to="`/competition/${c.competitionId}`">{{ c.name }}</NuxtLink>: {{ c.points }} points<template v-if="c.status === 'active'"> (in progress)</template>
+              <NuxtLink :to="`/competition/${c.competitionId}`">
+                {{ c.name }}
+              </NuxtLink>
+              <span>: {{ c.points }} points</span>
           </li>
         </ul>
 
