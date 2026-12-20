@@ -1,26 +1,24 @@
 <script setup lang="ts">
 import {openLink} from "~/utils/buttons.ts";
+import FormModal from '~/components/modals/templates/FormModal.vue';
 
 definePageMeta({ middleware: 'auth' });
 
 const guildId = useRoute().params.guild as string;
 
 const { data, error, refresh } = await useFetch(`/api/admin/guilds/${guildId}/overlays`);
-const { message, busy, run } = useAction(refresh);
+const { message, busy, run, saved } = useAction(refresh);
 
-const draft = reactive({ type: 'score', label: '', layout: 'row', minutes: '15' });
+const blank = { type: 'score', label: '', layout: 'row', minutes: '15' };
 
-const create = () => run(
-  () => $fetch(`/api/admin/guilds/${guildId}/overlays`, {
-    method: 'POST',
-    body: {
-      type: draft.type,
-      label: draft.label,
-      options: { layout: draft.layout, minutes: draft.minutes },
-    },
-  }),
-  'Link created. Add it to OBS as a Browser Source.',
-);
+const create = (draft: typeof blank) => $fetch<unknown>(`/api/admin/guilds/${guildId}/overlays`, {
+  method: 'POST',
+  body: {
+    type: draft.type,
+    label: draft.label,
+    options: { layout: draft.layout, minutes: draft.minutes },
+  },
+});
 
 const revoke = (id: number) => run(
   () => $fetch(`/api/admin/guilds/${guildId}/overlays/${id}`, { method: 'DELETE' }),
@@ -42,33 +40,39 @@ async function copy(url: string) {
 
     <template v-if="data">
       <!-- ───── New link ───── -->
-      <form @submit.prevent="create">
-        <label for="type">Overlay</label>
-        <select id="type" v-model="draft.type">
-          <option v-for="t in data.types" :key="t.name" :value="t.name">{{ t.label }}</option>
-        </select>
+      <FormModal
+        v-slot="{ draft }"
+        button="Create link"
+        title="Create an overlay link"
+        submit-label="Create"
+        :values="blank"
+        :save="create"
+        @saved="saved('Link created. Add it to OBS as a Browser Source.')"
+      >
+        <label class="field">
+          Overlay
+          <select v-model="draft.type">
+            <option v-for="t in data.types" :key="t.name" :value="t.name">{{ t.label }}</option>
+          </select>
+        </label>
 
-        <template v-if="draft.type === 'score'">
-          <label for="layout">Layout</label>
-          <select id="layout" v-model="draft.layout">
+        <label v-if="draft.type === 'score'" class="field">
+          Layout
+          <select v-model="draft.layout">
             <option value="row">Row</option>
             <option value="column">Column</option>
           </select>
-        </template>
+        </label>
 
-        <template v-if="draft.type === 'graph'">
-          <label for="minutes">Minutes per step</label>
-          <input id="minutes" v-model="draft.minutes" type="number" min="1">
-        </template>
+        <label v-if="draft.type === 'graph'" class="field">
+          Minutes per step <input v-model="draft.minutes" type="number" min="1">
+        </label>
 
-        <label for="label">Label (for you)</label>
-        <input id="label" v-model="draft.label" maxlength="80">
-
-        <button type="submit" :disabled="busy">Create link</button>
-      </form>
+        <label class="field">Label (for you) <input v-model="draft.label" maxlength="80"></label>
+      </FormModal>
 
       <!-- ───── Existing links ───── -->
-      <table>
+      <table class="mt-4">
         <thead>
           <tr>
             <th>Overlay</th>

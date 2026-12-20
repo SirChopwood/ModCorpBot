@@ -1,11 +1,12 @@
 <script setup lang="ts">
-/** Uploads an image to the server's R2 bucket and emits its key. */
-const props = defineProps<{ guildId: string; label: string; url?: string | null; disabled?: boolean }>();
-const emit = defineEmits<{ uploaded: [key: string] }>();
+/** Uploads an image to the server's R2 bucket and emits its key. `removable` adds a button to take the image off. */
+const props = defineProps<{ guildId: string; label: string; url?: string | null; disabled?: boolean; removable?: boolean }>();
+const emit = defineEmits<{ uploaded: [key: string]; removed: [] }>();
 
 const id = useId();
 const error = ref('');
 const busy = ref(false);
+const uploads = inject(formUploads, ref(0));
 
 const accept = 'image/png,image/jpeg,image/gif,image/webp';
 
@@ -16,6 +17,7 @@ async function onFile(e: Event) {
 
   error.value = '';
   busy.value = true;
+  uploads.value++;
 
   try {
     const form = new FormData();
@@ -32,6 +34,7 @@ async function onFile(e: Event) {
     error.value = x.data?.message ?? x.message;
   } finally {
     busy.value = false;
+    uploads.value--;
     input.value = '';
   }
 }
@@ -41,7 +44,8 @@ async function onFile(e: Event) {
   <div>
     <label :for="id">{{ label }}</label>
     <img v-if="url" :src="url" :alt="label" width="64" height="64">
-    <input :id="id" type="file" :accept="accept" :disabled="disabled || busy" @change="onFile">
+    <input :id="id" type="file" :accept="accept" :disabled="disabled || busy" class="max-w-full" @change="onFile">
+    <button v-if="removable && url" type="button" class="btn" :disabled="disabled || busy" @click="emit('removed')">Remove image</button>
 
     <span v-if="busy">Uploading…</span>
     <span v-if="error" role="alert">{{ error }}</span>

@@ -22,5 +22,8 @@ export function useAction(refresh?: () => Promise<unknown>) {
     }
   }
 
-  return { message, busy, run };
+  /** Shows a message and refreshes, for after a popup has saved something itself. */
+  const saved = (text: string) => run(async () => {}, text);
+
+  return { message, busy, run, saved };
 }

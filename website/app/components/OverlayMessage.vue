@@ -3,25 +3,25 @@
  * Puts a title and subtitle on the server's raid overlays while no raid is running,
  * for a number of seconds or until cleared.
  */
+import FormModal from '~/components/modals/templates/FormModal.vue';
+
 const props = defineProps<{ guildId: string }>();
 
 const url = `/api/admin/guilds/${props.guildId}/overlay-message`;
 
 // The path is written out in useFetch (not passed as `url`) so its response type is known.
 const { data, error, refresh } = await useFetch(`/api/admin/guilds/${props.guildId}/overlay-message`);
-const { message, busy, run } = useAction(refresh);
+const { message, busy, run, saved } = useAction(refresh);
 
-const draft = reactive({ title: '', subtitle: '', seconds: 10 });
-
-/** The form needs a title or a subtitle (the server ignores spaces, and says so). */
-const canShow = computed(() => !!(draft.title || draft.subtitle));
+/** The last message shown, so showing it again or changing a word does not mean retyping it. */
+const last = ref({ title: '', subtitle: '', seconds: 10 });
 
 // ───── Actions ─────
 
-const show = () => run(
-  () => $fetch(url, { method: 'POST', body: draft }),
-  'Showing on the raid overlays.',
-);
+async function show(draft: typeof last.value) {
+  await $fetch(url, { method: 'POST', body: draft });
+  last.value = { ...draft };
+}
 
 const clear = () => run(
   () => $fetch(url, { method: 'DELETE' }),
@@ -73,18 +73,23 @@ function until(hideAt: number | null) {
       <p v-if="data.raidRunning">A raid is running, so it has the overlay until it ends.</p>
       <p v-else-if="!data.hasCompetition">Overlays follow the active competition, so start one first.</p>
 
-      <form v-else @submit.prevent="show">
-        <label for="overlay-title">Title</label>
-        <input id="overlay-title" v-model="draft.title" maxlength="100">
-
-        <label for="overlay-subtitle">Subtitle</label>
-        <input id="overlay-subtitle" v-model="draft.subtitle" maxlength="200">
-
-        <label for="overlay-seconds">Seconds to show it (0 keeps it until cleared)</label>
-        <input id="overlay-seconds" v-model.number="draft.seconds" type="number" min="0" max="86400">
-
-        <button type="submit" :disabled="busy || !canShow">Show on overlays</button>
-      </form>
+      <FormModal
+        v-else
+        v-slot="{ draft }"
+        button="Show a message"
+        title="Show a message on the raid overlays"
+        submit-label="Show"
+        :values="last"
+        :save="show"
+        @saved="saved('Showing on the raid overlays.')"
+      >
+        <label class="field">Title <input v-model="draft.title" maxlength="100"></label>
+        <label class="field">Subtitle <input v-model="draft.subtitle" maxlength="200"></label>
+        <label class="field">
+          Seconds to show it (0 keeps it until cleared)
+          <input v-model.number="draft.seconds" type="number" min="0" max="86400">
+        </label>
+      </FormModal>
     </template>
   </section>
 </template>

@@ -84,14 +84,27 @@ table {
 }
 
 @utility btn {
-  @apply min-w-fit w-fit h-fit px-4 py-1 border bg-neutral-950 border-secondary-dark rounded-md text-secondary hover:bg-secondary-dark hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
+  --theme: var(--color-secondary);
+  --theme-dark: var(--color-secondary-dark);
+
+  @apply min-w-fit w-fit h-fit px-4 py-1 border bg-neutral-950 border-(--theme-dark) rounded-md text-(--theme) hover:bg-(--theme-dark) hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
 }
 
 @utility btn-negative {
-  @apply btn border-red-800 text-red-600 hover:bg-red-800;
+  @apply btn;
+  --theme: var(--color-red-600);
+  --theme-dark: var(--color-red-800);
 }
 
 @utility btn-positive {
   @apply btn border-green-800 text-green-600 hover:bg-green-800;
 }
 
+/* A popup (FormModal, InfoModal). */
+@utility modal {
+  @apply m-auto w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-neutral-900 text-white text-left border border-neutral-700 rounded-md backdrop:bg-black/70;
+}
+
+@utility field {
+  @apply flex flex-col items-stretch gap-0.5;
+}

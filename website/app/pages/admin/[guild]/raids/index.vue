@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /** The server's raids: create, start, cancel, export and import them, and see recent runs. */
+import FormModal from '~/components/modals/templates/FormModal.vue';
+
 definePageMeta({ middleware: 'auth' });
 
 const guildId = useRoute().params.guild as string;
@@ -98,21 +100,18 @@ function cancel(raidId: number) {
 
 // ───── Import and export ─────
 
-const importText = ref('');
-
-/** Reads a chosen file into the text box, so it can be checked before importing. */
-async function onImportFile(e: Event) {
+/** Reads a chosen file into the popup's text box, so it can be checked before importing. */
+async function onImportFile(e: Event, draft: { text: string }) {
   const file = (e.target as HTMLInputElement).files?.[0];
-  if (file) importText.value = await file.text();
+  if (file) draft.text = await file.text();
 }
 
-const importRaid = () => run(async () => {
-  const body = parseRaidFile(importText.value);
+async function importRaid({ text }: { text: string }) {
+  const body = parseRaidFile(text);
   const raid = await $fetch(`/api/admin/guilds/${guildId}/raids`, { method: 'POST', body });
 
-  importText.value = '';
   await navigateTo(editorPath(raid!.id));
-});
+}
 
 const exportRaid = (id: number) => run(async () => {
   const raid = await $fetch(`/api/admin/raids/${id}`);
@@ -198,18 +197,22 @@ function when(at: string | Date | null) {
       </form>
 
       <!-- ───── Import ───── -->
-      <h2>Import a raid</h2>
-      <p>A <code>.raid.json</code> file from Export. It is added as a new raid.</p>
+      <FormModal
+        v-slot="{ draft }"
+        button="Import a raid"
+        title="Import a raid"
+        submit-label="Import"
+        :values="{ text: '' }"
+        :save="importRaid"
+      >
+        <p>A <code>.raid.json</code> file from Export. It is added as a new raid.</p>
 
-      <form @submit.prevent="importRaid">
-        <label for="raid-file">Raid file</label>
-        <input id="raid-file" type="file" accept=".json,application/json" @change="onImportFile">
-
-        <label for="raid-json">or paste it</label>
-        <textarea id="raid-json" v-model="importText" rows="6" />
-
-        <button type="submit" :disabled="busy || !importText">Import</button>
-      </form>
+        <label class="field">
+          Raid file
+          <input type="file" accept=".json,application/json" class="max-w-full" @change="onImportFile($event, draft)">
+        </label>
+        <label class="field">Or paste it <textarea v-model="draft.text" rows="6" required /></label>
+      </FormModal>
 
       <OverlayMessage :guild-id="guildId" />
 

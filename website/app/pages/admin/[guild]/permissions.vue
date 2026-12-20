@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormModal from '~/components/modals/templates/FormModal.vue';
+
 definePageMeta({ middleware: 'auth' });
 
 const route = useRoute();
@@ -8,8 +10,8 @@ const { data, error, refresh } = await useFetch(`/api/admin/guilds/${guildId}/pe
 
 type TargetType = 'role' | 'user' | 'group' | 'twitch_role';
 
-const form = reactive({ key: '', targetType: 'role' as TargetType, targetId: '' });
-const message = ref('');
+const blank = { key: '', targetType: 'role' as TargetType, targetId: '' };
+const { message, busy, run, saved } = useAction(refresh);
 
 /** A rule's target as a readable name, falling back to its raw id. */
 function targetName(type: string, id: string) {
@@ -23,35 +25,12 @@ function groupLabel(g: { name: string; mode: string }) {
   return g.mode !== 'managed' ? `${g.name} (open)` : g.name;
 }
 
-function clearTarget() {
-  form.targetId = '';
-}
+const grant = (rule: typeof blank) => $fetch<unknown>(`/api/admin/guilds/${guildId}/permissions`, { method: 'POST', body: rule });
 
-async function grant() {
-  message.value = '';
-
-  try {
-    await $fetch(`/api/admin/guilds/${guildId}/permissions`, { method: 'POST', body: form });
-    form.key = '';
-    form.targetId = '';
-    await refresh();
-  } catch (e) {
-    const err = e as { data?: { message?: string }; message: string };
-    message.value = err.data?.message ?? err.message;
-  }
-}
-
-async function revoke(id: number) {
-  message.value = '';
-
-  try {
-    await $fetch(`/api/admin/guilds/${guildId}/permissions/${id}`, { method: 'DELETE' });
-    await refresh();
-  } catch (e) {
-    const err = e as { data?: { message?: string }; message: string };
-    message.value = err.data?.message ?? err.message;
-  }
-}
+const revoke = (id: number) => run(
+  () => $fetch(`/api/admin/guilds/${guildId}/permissions/${id}`, { method: 'DELETE' }),
+  'Removed.',
+);
 </script>
 
 <template>
@@ -64,10 +43,11 @@ async function revoke(id: number) {
     </p>
 
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
+    <p v-if="message" role="status">{{ message }}</p>
 
     <template v-if="data">
       <!-- ───── Rules ───── -->
-      <table>
+      <table class="mb-4">
         <thead>
           <tr>
             <th>Key</th>
@@ -81,7 +61,7 @@ async function revoke(id: number) {
             <td><code>{{ r.key }}</code></td>
             <td>{{ targetName(r.targetType, r.targetId) }}</td>
             <td>{{ r.targetType }}</td>
-            <td><button type="button" @click="revoke(r.id)">Remove</button></td>
+            <td><button type="button" class="btn-negative" :disabled="busy" @click="revoke(r.id)">Remove</button></td>
           </tr>
           <tr v-if="!data.rules.length">
             <td colspan="4">No rules yet.</td>
@@ -90,30 +70,38 @@ async function revoke(id: number) {
       </table>
 
       <!-- ───── Grant ───── -->
-      <h2>Grant a permission</h2>
-      <form @submit.prevent="grant">
-        <label for="perm-key">Key</label>
-        <input id="perm-key" v-model="form.key" type="text" placeholder="teams.manage" required>
+      <FormModal
+        v-slot="{ draft }"
+        button="Grant a permission"
+        title="Grant a permission"
+        submit-label="Grant"
+        :values="blank"
+        :save="grant"
+        @saved="saved('Granted.')"
+      >
+        <label class="field">Key <input v-model="draft.key" type="text" placeholder="teams.manage" required></label>
 
-        <label for="perm-type">To</label>
-        <select id="perm-type" v-model="form.targetType" @change="clearTarget">
-          <option value="role">Discord role</option>
-          <option value="user">Discord user ID</option>
-          <option value="group">User group</option>
-          <option value="twitch_role">Twitch role</option>
-        </select>
+        <label class="field">
+          To
+          <select v-model="draft.targetType" @change="draft.targetId = ''">
+            <option value="role">Discord role</option>
+            <option value="user">Discord user ID</option>
+            <option value="group">User group</option>
+            <option value="twitch_role">Twitch role</option>
+          </select>
+        </label>
 
-        <select v-if="form.targetType === 'role'" v-model="form.targetId" aria-label="Role" required>
+        <select v-if="draft.targetType === 'role'" v-model="draft.targetId" aria-label="Role" required>
           <option value="" disabled>Choose a role</option>
           <option v-for="r in data.roles" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
 
-        <select v-else-if="form.targetType === 'group'" v-model="form.targetId" aria-label="Group" required>
+        <select v-else-if="draft.targetType === 'group'" v-model="draft.targetId" aria-label="Group" required>
           <option value="" disabled>Choose a managed group</option>
           <option v-for="g in data.groups" :key="g.id" :value="g.id" :disabled="g.mode !== 'managed'">{{ groupLabel(g) }}</option>
         </select>
 
-        <select v-else-if="form.targetType === 'twitch_role'" v-model="form.targetId" aria-label="Twitch role" required>
+        <select v-else-if="draft.targetType === 'twitch_role'" v-model="draft.targetId" aria-label="Twitch role" required>
           <option value="" disabled>Choose a Twitch role</option>
           <option value="broadcaster">Broadcaster</option>
           <option value="moderator">Moderator</option>
@@ -123,16 +111,13 @@ async function revoke(id: number) {
 
         <input
           v-else
-          v-model="form.targetId"
+          v-model="draft.targetId"
           type="text"
           aria-label="Discord user ID"
           placeholder="123456789012345678"
           required
         >
-
-        <button type="submit">Grant</button>
-        <p v-if="message" role="alert">{{ message }}</p>
-      </form>
+      </FormModal>
     </template>
   </section>
 </template>

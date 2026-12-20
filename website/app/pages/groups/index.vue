@@ -1,23 +1,16 @@
 <script setup lang="ts">
 import {openLink} from "~/utils/buttons.ts";
+import FormModal from '~/components/modals/templates/FormModal.vue';
 
 definePageMeta({ middleware: 'auth' });
 
 const { data: groups } = await useFetch('/api/groups');
 
-const form = reactive({ name: '', description: '', mode: 'managed' as 'open' | 'managed' });
-const message = ref('');
+const blank = { name: '', description: '', mode: 'managed' as 'open' | 'managed' };
 
-async function create() {
-  message.value = '';
-
-  try {
-    const group = await $fetch('/api/groups', { method: 'POST', body: form });
-    await navigateTo(`/groups/${group!.id}`);
-  } catch (e) {
-    const err = e as { data?: { message?: string }; message: string };
-    message.value = err.data?.message ?? err.message;
-  }
+async function create(draft: typeof blank) {
+  const group = await $fetch('/api/groups', { method: 'POST', body: draft });
+  await navigateTo(`/groups/${group!.id}`);
 }
 </script>
 
@@ -29,7 +22,7 @@ async function create() {
       and admins can grant permissions to managed groups.
     </p>
 
-    <table>
+    <table class="mb-4">
       <thead>
         <tr>
           <th>Group</th>
@@ -53,22 +46,23 @@ async function create() {
       </tbody>
     </table>
 
-    <h2>New group</h2>
-    <form @submit.prevent="create">
-      <label for="group-name">Name</label>
-      <input id="group-name" v-model="form.name" type="text" required>
-
-      <label for="group-desc">Description</label>
-      <input id="group-desc" v-model="form.description" type="text">
-
-      <label for="group-mode">Mode</label>
-      <select id="group-mode" v-model="form.mode">
-        <option value="managed">Managed: only managers add people</option>
-        <option value="open">Open: any member adds people</option>
-      </select>
-
-      <button type="submit" class="btn">Create</button>
-      <p v-if="message" role="alert">{{ message }}</p>
-    </form>
+    <FormModal
+      v-slot="{ draft }"
+      button="New group"
+      title="New group"
+      submit-label="Create"
+      :values="blank"
+      :save="create"
+    >
+      <label class="field">Name <input v-model="draft.name" type="text" required></label>
+      <label class="field">Description <input v-model="draft.description" type="text"></label>
+      <label class="field">
+        Mode
+        <select v-model="draft.mode">
+          <option value="managed">Managed: only managers add people</option>
+          <option value="open">Open: any member adds people</option>
+        </select>
+      </label>
+    </FormModal>
   </section>
 </template>

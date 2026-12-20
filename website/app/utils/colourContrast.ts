@@ -53,3 +53,8 @@ export function ensureContrast(color: string, bg = '#121212', minRatio = CONTRAS
     }
     return '#ffffff'
 }
+
+/** A colour stored as a number, as "#rrggbb" for a colour input or CSS. */
+export function hexColour(n: number) {
+    return `#${n.toString(16).padStart(6, '0')}`
+}

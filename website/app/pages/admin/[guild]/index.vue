@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ModuleSettingsForm from '~/components/modals/ModuleSettingsForm.vue';
+
 definePageMeta({ middleware: 'auth' });
 
 const route = useRoute();
@@ -10,7 +12,7 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const selected = (e: Event) => (e.target as HTMLSelectElement).value;
 
 // Disables the controls while a change is saving, so double clicks cannot send it twice.
-const { message, busy, run } = useAction(refresh);
+const { message, busy, run, saved } = useAction(refresh);
 
 const putModule = (name: string, body: Record<string, unknown>) =>
   $fetch(`/api/admin/guilds/${guildId}/modules/${name}`, { method: 'PUT', body });
@@ -18,11 +20,6 @@ const putModule = (name: string, body: Record<string, unknown>) =>
 const setEnabled = (name: string, enabled: boolean) => run(
   () => putModule(name, { enabled }),
   `${name} turned ${enabled ? 'on' : 'off'}.`,
-);
-
-const saveSettings = (name: string, settings: Record<string, unknown>) => run(
-  () => putModule(name, { settings }),
-  `${name} settings saved.`,
 );
 
 const setPack = (pack: string) => run(
@@ -82,17 +79,14 @@ const setPack = (pack: string) => run(
           </ul>
         </div>
 
-        <details>
-          <summary class="btn list-none">Show Settings</summary>
-          <div class="border border-neutral-700 p-2">
-            <ModuleSettingsForm
-                :defaults="m.defaults"
-                :settings="m.settings"
-                :disabled="!data.can.modules || busy"
-                @save="saveSettings(m.name, $event)"
-            />
-          </div>
-        </details>
+        <ModuleSettingsForm
+            :name="m.name"
+            :defaults="m.defaults"
+            :settings="m.settings"
+            :locked="!data.can.modules"
+            :save="(settings) => putModule(m.name, { settings })"
+            @saved="saved(`${m.name} settings saved.`)"
+        />
       </article>
       </div>
     </template>

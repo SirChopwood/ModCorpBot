@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ScheduleForm from '~/components/modals/ScheduleForm.vue';
+import TeamForm from '~/components/modals/TeamForm.vue';
+
 definePageMeta({ middleware: 'auth' });
 
 const guildId = useRoute().params.guild as string;
@@ -6,17 +9,15 @@ const guildId = useRoute().params.guild as string;
 const { data, error, refresh } = await useFetch(`/api/admin/guilds/${guildId}/teams`);
 const { data: actions, refresh: refreshActions } = await useFetch(`/api/admin/guilds/${guildId}/actions`);
 
-const { message, busy, run } = useAction(async () => {
+const { message, busy, run, saved } = useAction(async () => {
   await refresh();
   await refreshActions();
 });
 
 const comp = computed(() => data.value?.competition);
 const newName = ref('');
-const newTeam = reactive({ name: '', colour: '#5865f2' });
 const eventType = ref('');
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 const create = () => run(
@@ -29,43 +30,10 @@ const patch = (body: Record<string, unknown>, done = 'Saved.') => run(
   done,
 );
 
-/** Minutes after midnight as "04:00", for a time input. Empty when not set. */
-function toTime(minutes: number | null) {
-  if (minutes === null) return '';
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-/** "04:00" from a time input as minutes after midnight, or null when empty. */
-function fromTime(value: string) {
-  if (!value) return null;
-  const [h = 0, m = 0] = value.split(':').map(Number);
-  return h * 60 + m;
-}
-
-function saveSchedule(e: Event) {
-  const form = e.target as HTMLFormElement;
-  patch({
-    eventInterval: Number(form.interval.value),
-    eventJitter: Number(form.jitter.value),
-    quietStart: fromTime(form.quietStart.value),
-    quietEnd: fromTime(form.quietEnd.value),
-  });
-}
-
 function end() {
   const sure = confirm('End this competition? Scores are kept, but no more points can be earned.');
   if (sure) patch({ end: true }, 'Competition ended.');
 }
-
-const addTeam = () => run(async () => {
-  await $fetch(`/api/admin/competitions/${comp.value!.id}/teams`, { method: 'POST', body: newTeam });
-  newTeam.name = '';
-}, 'Team added.');
-
-const saveTeam = (id: number, body: Record<string, unknown>) => run(
-  () => $fetch(`/api/admin/teams/${id}`, { method: 'PATCH', body }),
-  'Team saved.',
-);
 
 const removeTeam = (id: number) => run(
   () => $fetch(`/api/admin/teams/${id}`, { method: 'DELETE' }),
@@ -114,34 +82,24 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
         Run events automatically
       </label>
 
-      <form @submit.prevent="saveSchedule">
-        <label for="interval">Every (minutes)</label>
-        <input id="interval" name="interval" type="number" min="1" :value="comp.eventInterval">
-        <label for="jitter">Plus up to (minutes, random)</label>
-        <input id="jitter" name="jitter" type="number" min="0" :value="comp.eventJitter">
-
-        <fieldset>
-          <legend>Quiet hours (UTC)</legend>
-          <p><small>No automatic events start between these times. Leave both empty to allow events at any time.</small></p>
-          <label for="quietStart">From</label>
-          <input id="quietStart" name="quietStart" type="time" :value="toTime(comp.quietStart)">
-          <label for="quietEnd">Until</label>
-          <input id="quietEnd" name="quietEnd" type="time" :value="toTime(comp.quietEnd)">
-        </fieldset>
-
-        <button type="submit" :disabled="busy">Save schedule</button>
-      </form>
+      <p>
+        Automatic events: every {{ comp.eventInterval }} minutes, plus up to {{ comp.eventJitter }} at random.
+        <template v-if="comp.quietStart !== null && comp.quietEnd !== null">
+          None start between {{ toTime(comp.quietStart) }} and {{ toTime(comp.quietEnd) }} UTC.
+        </template>
+      </p>
+      <ScheduleForm :competition="comp" @saved="saved('Schedule saved.')" />
 
       <h3>In Discord</h3>
-      <button type="button" :disabled="busy" @click="queue('teams.board')">Post signup board</button>
-      <button type="button" :disabled="busy" @click="queue('teams.leaderboard')">Post leaderboard</button>
+      <button type="button" :disabled="busy" @click="queue('teams.board')" class="btn">Post signup board</button>
+      <button type="button" :disabled="busy" @click="queue('teams.leaderboard')" class="btn">Post leaderboard</button>
 
       <label for="event-type">Event</label>
       <select id="event-type" v-model="eventType">
         <option value="">Random type</option>
         <option v-for="t in data.eventTypes" :key="t.name" :value="t.name">{{ t.label }}</option>
       </select>
-      <button type="button" :disabled="busy" @click="startEvent">Start event now</button>
+      <button type="button" :disabled="busy" @click="startEvent" class="btn">Start event now</button>
       <details v-if="actions?.length">
         <summary>Recent requests</summary>
         <ul>
@@ -161,58 +119,25 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
         </thead>
         <tbody>
           <tr v-for="t in data.teams" :key="t.id">
-            <td><span :style="{ color: hex(t.colour) }">■</span> {{ t.name }}</td>
+            <td><span :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}</td>
             <td>{{ t.points }}</td>
             <td>{{ t.members }}</td>
             <td>
-              <details class="ml-auto w-fit">
-                <summary class="btn list-none ml-auto">Edit</summary>
-                <form @submit.prevent="saveTeam(t.id, formValues($event))" class="flex flex-col">
-                  <div>
-                    <label :for="`n${t.id}`">Name</label>
-                    <input :id="`n${t.id}`" name="name" :value="t.name">
-                  </div>
-                  <div>
-                    <label :for="`c${t.id}`">Colour</label>
-                    <input :id="`c${t.id}`" name="colour" type="color" :value="hex(t.colour)">
-                  </div>
-                  <div>
-                    <label :for="`r${t.id}`">Role ID</label>
-                    <input :id="`r${t.id}`" name="roleId" :value="t.roleId ?? ''" inputmode="numeric">
-                  </div>
-                  <div>
-                    <label :for="`ch${t.id}`">Team channel ID (events run here)</label>
-                    <input :id="`ch${t.id}`" name="channelId" :value="t.channelId ?? ''" inputmode="numeric">
-                  </div>
-                  <ImageUpload
-                      :guild-id="guildId" label="Large image (overlays, web)" :url="t.imageLarge"
-                      @uploaded="saveTeam(t.id, { imageLarge: $event })"
-                  />
-                  <ImageUpload
-                      :guild-id="guildId" label="Small image (Discord)" :url="t.imageSmall"
-                      @uploaded="saveTeam(t.id, { imageSmall: $event })"
-                  />
-                  <button type="submit" :disabled="busy" class="btn">Save</button>
-                </form>
-                <button v-if="!t.members && !t.points" type="button" @click="removeTeam(t.id)" class="btn-negative">Remove team</button>
-              </details>
+              <div class="flex justify-end gap-2">
+                <TeamForm :guild-id="guildId" :competition-id="comp.id" :team="t" @saved="saved('Team saved.')" />
+                <button v-if="!t.members && !t.points" type="button" :disabled="busy" @click="removeTeam(t.id)" class="btn-negative">Remove</button>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
-      <form @submit.prevent="addTeam">
-        <label for="team-name">New team</label>
-        <input id="team-name" v-model="newTeam.name" required maxlength="50">
-        <label for="team-colour">Colour</label>
-        <input id="team-colour" v-model="newTeam.colour" type="color">
-        <button type="submit" :disabled="busy">Add team</button>
-      </form>
+      <TeamForm :guild-id="guildId" :competition-id="comp.id" @saved="saved('Team added.')" />
 
       <h3>Top players</h3>
       <ol><li v-for="p in data.players" :key="`${p.userId}-${p.teamId}`">{{ p.displayName }}: {{ p.points }}</li></ol>
 
       <h3>End</h3>
-      <button type="button" :disabled="busy" @click="end">End competition</button>
+      <button type="button" :disabled="busy" @click="end" class="btn-negative">End competition</button>
     </template>
   </section>
 </template>
