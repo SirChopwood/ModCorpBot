@@ -28,6 +28,8 @@ const save = (body: typeof values.value) => $fetch<unknown>(
   <FormModal
     v-slot="{ draft }"
     :button="row ? 'Edit' : `Add ${kind === 'items' ? 'item' : 'achievement'}`"
+    :button-class="row ? 'btn' : 'btn-positive'"
+    :button-icon="row ? 'material-symbols:edit' : 'material-symbols:add'"
     :title="row ? `Edit ${row.name}` : `Add ${kind === 'items' ? 'an item' : 'an achievement'}`"
     :submit-label="row ? 'Save' : 'Add'"
     :values="values"

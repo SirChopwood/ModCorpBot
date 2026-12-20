@@ -37,6 +37,8 @@ async function save(draft: typeof values.value) {
   <FormModal
     v-slot="{ draft }"
     :button="row ? 'Edit' : 'Add one'"
+    :button-class="row ? 'btn' : 'btn-positive'"
+    :button-icon="row ? 'material-symbols:edit' : 'material-symbols:add'"
     :title="`${row ? 'Edit' : 'Add'}: ${type.label}`"
     :submit-label="row ? 'Save' : 'Add'"
     :values="values"

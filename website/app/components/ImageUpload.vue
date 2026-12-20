@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Uploads an image to the server's R2 bucket and emits its key. `removable` adds a button to take the image off. */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
 const props = defineProps<{ guildId: string; label: string; url?: string | null; disabled?: boolean; removable?: boolean }>();
 const emit = defineEmits<{ uploaded: [key: string]; removed: [] }>();
 
@@ -45,7 +46,7 @@ async function onFile(e: Event) {
     <label :for="id">{{ label }}</label>
     <img v-if="url" :src="url" :alt="label" width="64" height="64">
     <input :id="id" type="file" :accept="accept" :disabled="disabled || busy" class="max-w-full" @change="onFile">
-    <button v-if="removable && url" type="button" class="btn" :disabled="disabled || busy" @click="emit('removed')">Remove image</button>
+    <ThemeButton v-if="removable && url" class="btn-negative" left-icon="material-symbols:delete" :disabled="disabled || busy" @click="emit('removed')">Remove image</ThemeButton>
 
     <span v-if="busy">Uploading…</span>
     <span v-if="error" role="alert">{{ error }}</span>

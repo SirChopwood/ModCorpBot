@@ -8,17 +8,18 @@ const guildId = useRoute().params.guild as string;
 
 <template>
   <section>
-    <p><NuxtLink :to="`/admin/${guildId}`">← Server</NuxtLink></p>
     <h1>Achievements and items</h1>
-    <p>These follow a person across every server. Grant them in Discord with /profile grant, or to many people with the import below.</p>
+    <div class="page-centered">
+      <p>These follow a person across every server. Grant them in Discord with /profile grant, or to many people with the import below.</p>
 
-    <h2>Achievements</h2>
-    <CollectableEditor kind="achievements" :guild-id="guildId" />
+      <h2>Achievements</h2>
+      <CollectableEditor kind="achievements" :guild-id="guildId" />
 
-    <h2>Items</h2>
-    <CollectableEditor kind="items" :guild-id="guildId" />
+      <h2>Items</h2>
+      <CollectableEditor kind="items" :guild-id="guildId" />
 
-    <h2>Import</h2>
-    <RewardImport :guild-id="guildId" />
+      <h2>Import</h2>
+      <RewardImport :guild-id="guildId" />
+    </div>
   </section>
 </template>

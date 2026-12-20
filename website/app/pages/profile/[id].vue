@@ -40,7 +40,7 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
         <p v-if="!data.achievements.length">None yet.</p>
         <ul>
           <li v-for="a in data.achievements" :key="a.id">
-            <img v-if="isImage(a.icon)" :src="a.icon" alt="" width="32" height="32"><span v-else>{{ a.icon }}</span>
+            <img v-if="isImage(a.icon)" :src="a.icon" alt="" width="32" height="32" class="inline"><span v-else>{{ a.icon }}</span>
             <strong>{{ a.name }}</strong> {{ a.description }} <small>{{ date(a.grantedAt) }}</small>
           </li>
         </ul>
@@ -49,7 +49,7 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
         <p v-if="!data.items.length">Nothing collected yet.</p>
         <ul>
           <li v-for="i in data.items" :key="i.id">
-            <img v-if="isImage(i.icon)" :src="i.icon" alt="" width="32" height="32"><span v-else>{{ i.icon }}</span>
+            <img v-if="isImage(i.icon)" :src="i.icon" alt="" width="32" height="32" class="inline"><span v-else>{{ i.icon }}</span>
             <strong>{{ i.name }}</strong> <em>{{ i.rarity }}</em><template v-if="i.qty > 1"> ×{{ i.qty }}</template> {{ i.description }}
           </li>
         </ul>

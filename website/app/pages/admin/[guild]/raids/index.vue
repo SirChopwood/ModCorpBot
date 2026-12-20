@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** The server's raids: create, start, cancel, export and import them, and see recent runs. */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
 import FormModal from '~/components/modals/templates/FormModal.vue';
 
 definePageMeta({ middleware: 'auth' });
@@ -141,99 +142,110 @@ function when(at: string | Date | null) {
 
 <template>
   <section>
-    <p><NuxtLink :to="`/admin/${guildId}`">← Server</NuxtLink></p>
+    <teleport to="#nav-sub" defer>
+      <NuxtLink :to="`/admin/${guildId}/raid-classes`">Classes</NuxtLink>
+    </teleport>
+
     <h1>Raids</h1>
+    <div class="page-centered">
 
-    <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
+      <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
+      <p v-if="message" role="status">{{ message }}</p>
 
-    <template v-if="data">
-      <p>
-        <NuxtLink :to="`/admin/${guildId}/raid-classes`">Classes</NuxtLink>
-        · Players pick a class when a raid starts.
-      </p>
+      <template v-if="data">
+        <p>Players pick a class when a raid starts.</p>
 
-      <p v-if="!data.hasCompetition">
-        Raids are played as a team event, so start a competition before running one.
-      </p>
+        <p v-if="!data.hasCompetition">
+          Raids are played as a team event, so start a competition before running one.
+        </p>
 
-      <!-- ───── Raids ───── -->
-      <h2>Your raids</h2>
+        <!-- ───── Raids ───── -->
+        <h2>Your raids</h2>
 
-      <p v-if="!data.raids.length">No raids yet.</p>
+        <p v-if="!data.raids.length">No raids yet.</p>
 
-      <table v-else>
-        <thead>
-          <tr>
-            <th>Raid</th>
-            <th>Last edited</th>
-            <th><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
+        <div v-else class="overflow-x-auto my-2">
+        <table class="w-full">
+          <thead>
+            <tr>
+              <th>Raid</th>
+              <th>Last edited</th>
+              <th class="text-end"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
 
-        <tbody>
-          <tr v-for="r in data.raids" :key="r.id">
-            <td>
-              <NuxtLink :to="editorPath(r.id)">{{ r.name }}</NuxtLink>
-              <small v-if="r.description"><br>{{ r.description }}</small>
-            </td>
+          <tbody>
+            <tr v-for="r in data.raids" :key="r.id">
+              <td>
+                <strong>{{ r.name }}</strong>
+                <small v-if="r.description"><br>{{ r.description }}</small>
+              </td>
 
-            <td>{{ when(r.updatedAt) }}</td>
+              <td>{{ when(r.updatedAt) }}</td>
 
-            <td>
-              <button type="button" :disabled="busy || !data.hasCompetition" @click="start(r.id)">
-                Start in Discord
-              </button>
-              <button type="button" :disabled="busy" @click="exportRaid(r.id)">Export</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <td>
+                <div class="flex justify-end gap-2">
+                  <ThemeButton class="btn-positive" left-icon="material-symbols:play-arrow" :disabled="busy || !data.hasCompetition" @click="start(r.id)">
+                    Start in Discord
+                  </ThemeButton>
+                  <ThemeButton left-icon="material-symbols:edit" @click="openLink(editorPath(r.id))">Edit</ThemeButton>
+                  <ThemeButton class="btn-utility" left-icon="material-symbols:download" :disabled="busy" @click="exportRaid(r.id)">Export</ThemeButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
 
-      <form @submit.prevent="create">
-        <label for="raid-name">New raid</label>
-        <input id="raid-name" v-model="newName" required maxlength="80" placeholder="Name">
-        <button type="submit" :disabled="busy">Create</button>
-      </form>
+        <div class="flex flex-wrap items-end gap-2 my-2">
+          <form class="flex flex-wrap items-end gap-2" @submit.prevent="create">
+            <label class="field">New raid <input v-model="newName" required maxlength="80" placeholder="Name"></label>
+            <ThemeButton type="submit" class="btn-positive" left-icon="material-symbols:add" :disabled="busy">Create</ThemeButton>
+          </form>
 
-      <!-- ───── Import ───── -->
-      <FormModal
-        v-slot="{ draft }"
-        button="Import a raid"
-        title="Import a raid"
-        submit-label="Import"
-        :values="{ text: '' }"
-        :save="importRaid"
-      >
-        <p>A <code>.raid.json</code> file from Export. It is added as a new raid.</p>
 
-        <label class="field">
-          Raid file
-          <input type="file" accept=".json,application/json" class="max-w-full" @change="onImportFile($event, draft)">
-        </label>
-        <label class="field">Or paste it <textarea v-model="draft.text" rows="6" required /></label>
-      </FormModal>
+        <!-- ───── Import ───── -->
+        <FormModal
+          v-slot="{ draft }"
+          button="Import a raid"
+          button-class="btn-utility"
+          button-icon="material-symbols:upload"
+          title="Import a raid"
+          submit-label="Import"
+          :values="{ text: '' }"
+          :save="importRaid"
+        >
+          <p>A <code>.raid.json</code> file from Export. It is added as a new raid.</p>
 
-      <OverlayMessage :guild-id="guildId" />
+          <label class="field">
+            Raid file
+            <input type="file" accept=".json,application/json" class="max-w-full" @change="onImportFile($event, draft)">
+          </label>
+          <label class="field">Or paste it <textarea v-model="draft.text" rows="6" required /></label>
+        </FormModal>
+        </div>
 
-      <!-- ───── Recent runs ───── -->
-      <h2>Recent runs</h2>
+        <OverlayMessage :guild-id="guildId" />
 
-      <p v-if="!data.runs.length">No raids have been run yet.</p>
+        <!-- ───── Recent runs ───── -->
+        <h2>Recent runs</h2>
 
-      <ul v-else>
-        <li v-for="raidRun in data.runs" :key="raidRun.id">
-          {{ raidName(raidRun.contentId) }}: {{ raidRun.status }}, {{ when(raidRun.createdAt) }}
+        <p v-if="!data.runs.length">No raids have been run yet.</p>
 
-          <template v-if="totalPasses(raidRun) !== null">
-            · {{ totalPasses(raidRun) }} successful actions
-          </template>
+        <ul v-else>
+          <li v-for="raidRun in data.runs" :key="raidRun.id">
+            {{ raidName(raidRun.contentId) }}: {{ raidRun.status }}, {{ when(raidRun.createdAt) }}
 
-          <button v-if="raidRun.status === 'running'" type="button" :disabled="busy" @click="cancel(raidRun.id)">
-            Cancel raid
-          </button>
-        </li>
-      </ul>
-    </template>
+            <template v-if="totalPasses(raidRun) !== null">
+              · {{ totalPasses(raidRun) }} successful actions
+            </template>
+
+            <ThemeButton v-if="raidRun.status === 'running'" class="btn-negative mt-1" left-icon="material-symbols:cancel" :disabled="busy" @click="cancel(raidRun.id)">
+              Cancel raid
+            </ThemeButton>
+          </li>
+        </ul>
+      </template>
+    </div>
   </section>
 </template>

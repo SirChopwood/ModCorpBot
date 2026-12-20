@@ -86,6 +86,8 @@ async function importRows(draft: typeof blank) {
     <FormModal
       v-slot="{ draft }"
       button="Import from a sheet or CSV"
+      button-class="btn-utility"
+      button-icon="material-symbols:upload"
       title="Import achievements and items"
       submit-label="Check and import"
       :values="blank"

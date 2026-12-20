@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ThemeButton from '~/components/generic/ThemeButton.vue';
+
 definePageMeta({ middleware: 'auth' });
 
 const route = useRoute();
@@ -51,73 +53,89 @@ const setMode = (mode: string) => call(
 
 <template>
   <section>
-    <p><NuxtLink to="/groups">← All groups</NuxtLink></p>
+    <teleport to="#nav-sub" defer>
+      <NuxtLink to="/groups">All groups</NuxtLink>
+    </teleport>
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
     <template v-if="data">
       <h1>{{ data.group.name }}</h1>
-      <p>{{ data.group.description }}</p>
-      <p v-if="message" role="alert">{{ message }}</p>
+      <div class="page-centered">
+        <p>{{ data.group.description }}</p>
+        <p v-if="message" role="alert">{{ message }}</p>
 
-      <label for="group-mode">Mode</label>
-      <select
-        id="group-mode"
-        :value="data.group.mode"
-        :disabled="!data.can.manage"
-        @change="setMode(selected($event))"
-      >
-        <option value="managed">Managed: only managers add people</option>
-        <option value="open">Open: any member adds people</option>
-      </select>
-
-      <!-- ───── Members ───── -->
-      <h2>Members</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Discord</th>
-            <th>Twitch</th>
-            <th>Role</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="m in data.members" :key="m.userId">
-            <td>{{ m.displayName }}</td>
-            <td>{{ m.discordUsername ?? '-' }}</td>
-            <td>{{ m.twitchLogin ?? '-' }}</td>
-            <td>
-              <select v-if="data.can.manage" :value="m.role" @change="setRole(m.userId, selected($event) as Role)">
-                <option value="member">member</option>
-                <option value="manager">manager</option>
-              </select>
-              <span v-else>{{ m.role }}</span>
-            </td>
-            <td>
-              <button v-if="data.can.manage || isMe(m.userId)" type="button" @click="remove(m.userId)">
-                {{ isMe(m.userId) ? 'Leave' : 'Remove' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <!-- ───── Add someone ───── -->
-      <form v-if="data.can.add" @submit.prevent="addMember">
-        <h2>Add someone</h2>
-
-        <label for="add-name">Discord username or Twitch login</label>
-        <input id="add-name" v-model="add.name" type="text" required>
-
-        <select v-if="data.can.manage" v-model="add.role" aria-label="Role">
-          <option value="member">member</option>
-          <option value="manager">manager</option>
+        <div class="flex flex-wrap items-center gap-2">
+        <label for="group-mode">Mode</label>
+        <select
+          id="group-mode"
+          :value="data.group.mode"
+          :disabled="!data.can.manage"
+          @change="setMode(selected($event))"
+        >
+          <option value="managed">Managed: only managers add people</option>
+          <option value="open">Open: any member adds people</option>
         </select>
+        </div>
 
-        <button type="submit">Add</button>
-        <p>They need to have signed in to the site once.</p>
-      </form>
+        <!-- ───── Members ───── -->
+        <h2>Members</h2>
+        <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Discord</th>
+              <th>Twitch</th>
+              <th>Role</th>
+              <th class="text-end"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="m in data.members" :key="m.userId">
+              <td>{{ m.displayName }}</td>
+              <td>{{ m.discordUsername ?? '-' }}</td>
+              <td>{{ m.twitchLogin ?? '-' }}</td>
+              <td>
+                <select v-if="data.can.manage" :value="m.role" @change="setRole(m.userId, selected($event) as Role)">
+                  <option value="member">member</option>
+                  <option value="manager">manager</option>
+                </select>
+                <span v-else>{{ m.role }}</span>
+              </td>
+              <td>
+                <div class="flex justify-end">
+                  <ThemeButton
+                    v-if="data.can.manage || isMe(m.userId)"
+                    class="btn-negative"
+                    :left-icon="isMe(m.userId) ? 'material-symbols:logout' : 'material-symbols:person-remove'"
+                    @click="remove(m.userId)"
+                  >
+                    {{ isMe(m.userId) ? 'Leave' : 'Remove' }}
+                  </ThemeButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+
+        <!-- ───── Add someone ───── -->
+        <form v-if="data.can.add" @submit.prevent="addMember">
+          <h2>Add someone</h2>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="field">Discord username or Twitch login <input v-model="add.name" type="text" required></label>
+
+            <select v-if="data.can.manage" v-model="add.role" aria-label="Role">
+              <option value="member">member</option>
+              <option value="manager">manager</option>
+            </select>
+
+            <ThemeButton type="submit" class="btn-positive" left-icon="material-symbols:person-add">Add</ThemeButton>
+          </div>
+          <p>They need to have signed in to the site once.</p>
+        </form>
+      </div>
     </template>
   </section>
 </template>

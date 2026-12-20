@@ -3,11 +3,13 @@
  * A button that opens information in a popup, with only a Close button. Escape closes it too.
  * It can be opened from inside another popup, and stacks on top of it.
  */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
+
 withDefaults(defineProps<{
   button: string;
   title: string;
   buttonClass?: string;
-}>(), { buttonClass: 'btn' });
+}>(), { buttonClass: 'btn-utility' });
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const titleId = useId();
@@ -26,7 +28,7 @@ function onClose() {
 </script>
 
 <template>
-  <button type="button" :class="buttonClass" @click="show">{{ button }}</button>
+  <ThemeButton :class="buttonClass" left-icon="material-symbols:info" @click="show">{{ button }}</ThemeButton>
 
   <!-- Teleported for the same reason as FormModal: so it never sits inside another popup's form. -->
   <Teleport to="body">
@@ -38,7 +40,7 @@ function onClose() {
       </div>
 
       <div class="flex justify-end mt-4 stripes p-2 px-4">
-        <button type="button" class="btn" autofocus @click="dialog?.close()">Close</button>
+        <ThemeButton class="btn-mono" left-icon="material-symbols:close" autofocus @click="dialog?.close()">Close</ThemeButton>
       </div>
     </dialog>
   </Teleport>

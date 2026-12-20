@@ -3,6 +3,7 @@
  * Puts a title and subtitle on the server's raid overlays while no raid is running,
  * for a number of seconds or until cleared.
  */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
 import FormModal from '~/components/modals/templates/FormModal.vue';
 
 const props = defineProps<{ guildId: string }>();
@@ -67,7 +68,7 @@ function until(hideAt: number | null) {
       <p v-if="data.message">
         Showing now: <strong>{{ data.message.title }}</strong> {{ data.message.subtitle }}
         ({{ until(data.message.hideAt) }})
-        <button type="button" :disabled="busy" @click="clear">Clear message</button>
+        <ThemeButton class="btn-negative mt-1" left-icon="material-symbols:close" :disabled="busy" @click="clear">Clear message</ThemeButton>
       </p>
 
       <p v-if="data.raidRunning">A raid is running, so it has the overlay until it ends.</p>
@@ -77,6 +78,8 @@ function until(hideAt: number | null) {
         v-else
         v-slot="{ draft }"
         button="Show a message"
+        button-class="btn-positive"
+        button-icon="material-symbols:campaign"
         title="Show a message on the raid overlays"
         submit-label="Show"
         :values="last"

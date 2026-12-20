@@ -6,6 +6,8 @@
  * `save` gets the draft: the popup closes when it succeeds, and stays open with the error when it throws.
  * `locked` shows the fields without letting them be changed or saved.
  */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
+
 const props = withDefaults(defineProps<{
   button: string;
   title: string;
@@ -13,6 +15,7 @@ const props = withDefaults(defineProps<{
   save: (draft: T) => Promise<unknown>;
   submitLabel?: string;
   buttonClass?: string;
+  buttonIcon?: string;
   locked?: boolean;
 }>(), { submitLabel: 'Save', buttonClass: 'btn' });
 
@@ -71,7 +74,7 @@ function submit() {
 </script>
 
 <template>
-  <button type="button" :class="buttonClass" @click="show">{{ button }}</button>
+  <ThemeButton :class="buttonClass" :left-icon="buttonIcon" @click="show">{{ button }}</ThemeButton>
   <!--
     Teleported so the popup is never inside another popup's form: a submit or Escape there would reach both.
     Popups opened from inside one stack on top of it.
@@ -96,8 +99,12 @@ function submit() {
         <p v-if="message" role="alert" class="mt-4 text-red-400">{{ message }}</p>
 
         <div class="flex justify-end gap-2 mt-4 stripes p-2 px-4">
-          <button type="button" class="btn" :disabled="busy" @click="cancel">{{ locked ? 'Close' : 'Cancel' }}</button>
-          <button v-if="!locked" type="submit" class="btn-positive" :disabled="busy || uploads > 0">{{ submitLabel }}</button>
+          <ThemeButton class="btn-mono" left-icon="material-symbols:close" :disabled="busy" @click="cancel">
+            {{ locked ? 'Close' : 'Cancel' }}
+          </ThemeButton>
+          <ThemeButton v-if="!locked" type="submit" class="btn-positive" left-icon="material-symbols:check" :disabled="busy || uploads > 0">
+            {{ submitLabel }}
+          </ThemeButton>
         </div>
       </form>
     </dialog>

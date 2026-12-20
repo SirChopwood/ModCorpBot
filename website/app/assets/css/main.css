@@ -50,6 +50,11 @@ table {
   }
 }
 
+@utility page-centered {
+  --page-width: 1600px;
+  @apply w-full max-w-(--page-width) mx-auto;
+}
+
 @utility stripes {
   --stripe-primary: #262626;
   --stripe-secondary: #171717;
@@ -87,7 +92,7 @@ table {
   --theme: var(--color-secondary);
   --theme-dark: var(--color-secondary-dark);
 
-  @apply min-w-fit w-fit h-fit px-4 py-1 border bg-neutral-950 border-(--theme-dark) rounded-md text-(--theme) hover:bg-(--theme-dark) hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
+  @apply min-w-fit w-fit h-fit px-2 py-1 border bg-neutral-950 border-(--theme-dark) rounded text-(--theme) hover:bg-(--theme-dark) hover:text-white hover:border-white transition-all duration-200 ease-in-out cursor-pointer;
 }
 
 @utility btn-negative {
@@ -97,10 +102,29 @@ table {
 }
 
 @utility btn-positive {
-  @apply btn border-green-800 text-green-600 hover:bg-green-800;
+  @apply btn;
+  --theme: var(--color-green-600);
+  --theme-dark: var(--color-green-800);
 }
 
-/* A popup (FormModal, InfoModal). */
+@utility btn-utility {
+  @apply btn;
+  --theme: var(--color-blue-600);
+  --theme-dark: var(--color-blue-800);
+}
+
+@utility btn-warning {
+  @apply btn;
+  --theme: var(--color-yellow-600);
+  --theme-dark: var(--color-yellow-800);
+}
+
+@utility btn-mono {
+  @apply btn;
+  --theme: var(--color-gray-400);
+  --theme-dark: var(--color-gray-600);
+}
+
 @utility modal {
   @apply m-auto w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-neutral-900 text-white text-left border border-neutral-700 rounded-md backdrop:bg-black/70;
 }

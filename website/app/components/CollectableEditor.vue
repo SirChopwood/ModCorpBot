@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** List, add, edit and delete achievements or items. */
+import ThemeButton from '~/components/generic/ThemeButton.vue';
 import CollectableForm from '~/components/modals/CollectableForm.vue';
 
 const props = defineProps<{ kind: 'achievements' | 'items'; guildId: string }>();
@@ -46,7 +47,7 @@ function remove(id: number, name: string) {
             <td>
               <div class="flex justify-end gap-2">
                 <CollectableForm :kind="kind" :guild-id="guildId" :row="c" @saved="saved('Saved.')" />
-                <button type="button" class="btn-negative" :disabled="busy" @click="remove(c.id, c.name)">Delete</button>
+                <ThemeButton class="btn-negative" left-icon="material-symbols:delete" :disabled="busy" @click="remove(c.id, c.name)">Delete</ThemeButton>
               </div>
             </td>
           </tr>

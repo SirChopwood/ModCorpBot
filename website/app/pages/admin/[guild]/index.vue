@@ -42,52 +42,54 @@ const setPack = (pack: string) => run(
 
     <template v-if="data">
       <h1>{{ data.guild.name }} - Server Settings</h1>
-      <p v-if="message" role="status">{{ message }}</p>
+      <div class="page-centered">
+        <p v-if="message" role="status">{{ message }}</p>
 
-      <h2>Text pack</h2>
-      <label for="text-pack">Active pack: </label>
-      <select
-        id="text-pack"
-        :value="data.guild.textPack ?? ''"
-        :disabled="!data.can.locale || busy"
-        @change="setPack(selected($event))"
-      >
-        <option value="">Default text</option>
-        <option v-for="p in data.textPacks" :key="p" :value="p">{{ p }}</option>
-      </select>
+        <h2>Text pack</h2>
+        <label for="text-pack">Active pack: </label>
+        <select
+          id="text-pack"
+          :value="data.guild.textPack ?? ''"
+          :disabled="!data.can.locale || busy"
+          @change="setPack(selected($event))"
+        >
+          <option value="">Default text</option>
+          <option v-for="p in data.textPacks" :key="p" :value="p">{{ p }}</option>
+        </select>
 
-      <h2>Modules</h2>
-      <div class="flex flex-col justify-center my-4w-full h-full min-h-42 bg-neutral-900">
-      <article v-for="m in data.modules" :key="m.name" class="relative flex flex-col gap-2 bg-neutral-900 border-neutral-700 border p-2">
-        <div><h3 class="capitalize inline">{{ m.name }}</h3> <span class="inline text-neutral-500 italic">{{ m.description }}</span></div>
+        <h2>Modules</h2>
+        <div class="flex flex-col justify-center my-4 w-full h-full min-h-42 bg-neutral-900">
+        <article v-for="m in data.modules" :key="m.name" class="relative flex flex-col gap-2 bg-neutral-900 border-neutral-700 border p-2">
+          <div><h3 class="capitalize inline">{{ m.name }}</h3> <span class="inline text-neutral-500 italic">{{ m.description }}</span></div>
 
-        <label v-if="m.name !== 'core'" class="md:absolute top-0 right-0 md:px-4 py-1">
-          <input
-              type="checkbox"
-              :checked="m.enabled"
-              :disabled="!data.can.modules || busy"
-              @change="setEnabled(m.name, checked($event))"
-          >
-          {{m.enabled ? 'Enabled' : 'Disabled'}}
-        </label>
+          <label v-if="m.name !== 'core'" class="md:absolute top-0 right-0 md:px-4 py-1">
+            <input
+                type="checkbox"
+                :checked="m.enabled"
+                :disabled="!data.can.modules || busy"
+                @change="setEnabled(m.name, checked($event))"
+            >
+            {{m.enabled ? 'Enabled' : 'Disabled'}}
+          </label>
 
-        <p v-if="m.failed" role="alert">Failed to load: {{ m.failed }}</p>
-        <div v-if="m.dependencies.length" class="capitalize">
-          <h4>Dependencies</h4>
-          <ul v-for="dependency of m.dependencies">
-            <li>{{dependency}}</li>
-          </ul>
+          <p v-if="m.failed" role="alert">Failed to load: {{ m.failed }}</p>
+          <div v-if="m.dependencies.length" class="capitalize">
+            <h4>Dependencies</h4>
+            <ul>
+              <li v-for="dependency of m.dependencies" :key="dependency">{{dependency}}</li>
+            </ul>
+          </div>
+
+          <ModuleSettingsForm
+              :name="m.name"
+              :defaults="m.defaults"
+              :settings="m.settings"
+              :locked="!data.can.modules"
+              :save="(settings) => putModule(m.name, { settings })"
+              @saved="saved(`${m.name} settings saved.`)"
+          />
+        </article>
         </div>
-
-        <ModuleSettingsForm
-            :name="m.name"
-            :defaults="m.defaults"
-            :settings="m.settings"
-            :locked="!data.can.modules"
-            :save="(settings) => putModule(m.name, { settings })"
-            @saved="saved(`${m.name} settings saved.`)"
-        />
-      </article>
       </div>
     </template>
   </section>

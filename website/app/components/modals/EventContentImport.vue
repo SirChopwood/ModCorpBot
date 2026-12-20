@@ -39,6 +39,8 @@ async function save(draft: typeof values.value) {
   <FormModal
     v-slot="{ draft }"
     button="Import"
+    button-class="btn-utility"
+    button-icon="material-symbols:upload"
     :title="`Import: ${type.label}`"
     submit-label="Import"
     :values="values"

@@ -33,15 +33,15 @@ watch(guildId, (id) => {
         <NuxtLink to="/groups" v-if="loggedIn" class="btn-text">User Groups</NuxtLink>
       </div>
       <div id="nav-account" class="flex items-center px-4 py-2 gap-8 ml-auto justify-between w-full sm:w-fit sm:text-nowrap">
-        <div v-if="loggedIn" class="flex gap-2">
+        <div v-if="loggedIn" class="flex gap-2 items-center">
             <img :src="user?.avatar ?? undefined" class="size-6 sm:size-8">
             {{ user?.displayName }}
         </div>
         <button v-if="loggedIn" type="button" @click="signOut" class="btn-text">Sign out</button>
       </div>
     </nav>
-    <nav v-show="guildId" class="flex flex-col md:flex-row items-center md:px-4 py-2 md:h-8 gap-2 flex-wrap sm:flex-nowrap bg-neutral-900 text-base">
-      <NuxtLink :to="`/admin/${guildId}`" class="mx-4 font-bold !text-primary">{{ data?.guild.name ?? 'Server' }}</NuxtLink>
+    <nav :class="guildId ? 'flex' : 'hidden has-[#nav-sub:not(:empty)]:flex'" class="flex-col md:flex-row items-center md:px-4 py-2 md:h-8 gap-2 flex-wrap sm:flex-nowrap bg-neutral-900 text-base">
+      <NuxtLink v-if="guildId" :to="`/admin/${guildId}`" class="mx-4 font-bold !text-primary">{{ data?.guild.name ?? 'Server' }}</NuxtLink>
       <div id="nav-sub" class="md:ml-auto flex items-center px-4 gap-8 justify-between w-full sm:w-fit empty:hidden sm:text-nowrap overflow-x-auto text-center">
       </div>
     </nav>

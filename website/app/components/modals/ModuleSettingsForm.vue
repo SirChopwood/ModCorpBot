@@ -71,6 +71,7 @@ function formatLabel(key: string) {
     v-if="fields.length"
     v-slot="{ draft }"
     button="Settings"
+    button-icon="material-symbols:settings"
     :title="`${name} settings`"
     :values="values"
     :save="submit"

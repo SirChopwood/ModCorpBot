@@ -36,6 +36,7 @@ const save = (draft: typeof values.value) => $fetch<unknown>(`/api/admin/competi
   <FormModal
     v-slot="{ draft }"
     button="Edit schedule"
+    button-icon="material-symbols:schedule"
     title="Automatic event schedule"
     :values="values"
     :save="save"

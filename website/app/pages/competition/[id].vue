@@ -39,13 +39,13 @@ function ordinal_suffix_of(i: number) {
 
 <template>
   <h1 v-if="data">{{ data.competition.name }}</h1>
-  <section class="grid grid-cols-1 sm:grid-cols-2 gap-x-12 justify-between max-w-[1000px] mx-auto">
+  <section class="page-centered grid grid-cols-1 sm:grid-cols-2 gap-x-12 justify-between">
     <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
     <template v-if="data">
       <div class="flex flex-col w-full items-center sm:col-span-full">
         <h2>Points over time</h2>
-        <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="max-w-full w-[1000px] max-h-[600px] bg-neutral-900 text-white py-2 pl-4"/>
+        <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="w-full max-h-[800px] bg-neutral-900 text-white py-2 pl-4"/>
       </div>
 
       <div class="flex flex-col sm:col-1 sm:row-2">
@@ -62,7 +62,7 @@ function ordinal_suffix_of(i: number) {
           <tr v-for="(t, i) in teams" :key="t.id">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
-              <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24">
+              <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24" class="inline">
               <span v-else :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}
             </td>
             <td>{{ t.points }}</td>

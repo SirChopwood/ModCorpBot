@@ -49,6 +49,8 @@ const save = (body: TeamDraft) => $fetch<unknown>(
   <FormModal
     v-slot="{ draft }"
     :button="team ? 'Edit' : 'Add team'"
+    :button-class="team ? 'btn' : 'btn-positive'"
+    :button-icon="team ? 'material-symbols:edit' : 'material-symbols:add'"
     :title="team ? `Edit ${team.name}` : 'Add a team'"
     :submit-label="team ? 'Save' : 'Add'"
     :values="values"

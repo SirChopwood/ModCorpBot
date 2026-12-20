@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeButton from '~/components/generic/ThemeButton.vue';
 import ScheduleForm from '~/components/modals/ScheduleForm.vue';
 import TeamForm from '~/components/modals/TeamForm.vue';
 
@@ -57,87 +58,96 @@ const startEvent = () => queue('teams.event', eventType.value ? { type: eventTyp
     </teleport>
 
     <h1>Teams</h1>
-    <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
+    <div class="page-centered">
+      <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
+      <p v-if="message" role="status">{{ message }}</p>
 
-    <template v-if="data && !comp">
-      <h2>Start a competition</h2>
-      <form @submit.prevent="create">
-        <label for="comp-name">Name</label>
-        <input id="comp-name" v-model="newName" required maxlength="80">
-        <button type="submit" :disabled="busy">Start</button>
-      </form>
-    </template>
+      <template v-if="data && !comp">
+        <h2>Start a competition</h2>
+        <form class="flex flex-wrap items-end gap-2" @submit.prevent="create">
+          <label class="field">Name <input v-model="newName" required maxlength="80"></label>
+          <ThemeButton type="submit" class="btn-positive" left-icon="material-symbols:play-arrow" :disabled="busy">Start</ThemeButton>
+        </form>
+      </template>
 
-    <template v-if="data && comp">
-      <h2>{{ comp.name }}</h2>
+      <template v-if="data && comp">
+        <h2>{{ comp.name }}</h2>
 
-      <h3>Settings</h3>
-      <label>
-        <input type="checkbox" :checked="comp.signupsOpen" @change="patch({ signupsOpen: checked($event) })">
-        Signups open
-      </label>
-      <label>
-        <input type="checkbox" :checked="comp.autoEvents" @change="patch({ autoEvents: checked($event) })">
-        Run events automatically
-      </label>
+        <h3>Settings</h3>
+        <div class="flex flex-col gap-1 my-2">
+        <label>
+          <input type="checkbox" :checked="comp.signupsOpen" @change="patch({ signupsOpen: checked($event) })">
+          Signups open
+        </label>
+        <label>
+          <input type="checkbox" :checked="comp.autoEvents" @change="patch({ autoEvents: checked($event) })">
+          Run events automatically
+        </label>
+        </div>
 
-      <p>
-        Automatic events: every {{ comp.eventInterval }} minutes, plus up to {{ comp.eventJitter }} at random.
-        <template v-if="comp.quietStart !== null && comp.quietEnd !== null">
-          None start between {{ toTime(comp.quietStart) }} and {{ toTime(comp.quietEnd) }} UTC.
-        </template>
-      </p>
-      <ScheduleForm :competition="comp" @saved="saved('Schedule saved.')" />
+        <p>
+          Automatic events: every {{ comp.eventInterval }} minutes, plus up to {{ comp.eventJitter }} at random.
+          <template v-if="comp.quietStart !== null && comp.quietEnd !== null">
+            None start between {{ toTime(comp.quietStart) }} and {{ toTime(comp.quietEnd) }} UTC.
+          </template>
+        </p>
+        <ScheduleForm :competition="comp" @saved="saved('Schedule saved.')" />
 
-      <h3>In Discord</h3>
-      <button type="button" :disabled="busy" @click="queue('teams.board')" class="btn">Post signup board</button>
-      <button type="button" :disabled="busy" @click="queue('teams.leaderboard')" class="btn">Post leaderboard</button>
+        <h3>In Discord</h3>
+        <div class="flex flex-wrap items-center gap-2 my-2">
+          <ThemeButton class="btn-utility" left-icon="material-symbols:how-to-reg" :disabled="busy" @click="queue('teams.board')">Post signup board</ThemeButton>
+          <ThemeButton class="btn-utility" left-icon="material-symbols:leaderboard" :disabled="busy" @click="queue('teams.leaderboard')">Post leaderboard</ThemeButton>
+        </div>
 
-      <label for="event-type">Event</label>
-      <select id="event-type" v-model="eventType">
-        <option value="">Random type</option>
-        <option v-for="t in data.eventTypes" :key="t.name" :value="t.name">{{ t.label }}</option>
-      </select>
-      <button type="button" :disabled="busy" @click="startEvent" class="btn">Start event now</button>
-      <details v-if="actions?.length">
-        <summary>Recent requests</summary>
-        <ul>
-          <li v-for="a in actions" :key="a.id">{{ a.type }}: {{ a.status }}<template v-if="a.result"> ({{ a.result }})</template></li>
-        </ul>
-      </details>
+        <div class="flex flex-wrap items-center gap-2 my-2">
+          <label for="event-type">Event</label>
+          <select id="event-type" v-model="eventType">
+            <option value="">Random type</option>
+            <option v-for="t in data.eventTypes" :key="t.name" :value="t.name">{{ t.label }}</option>
+          </select>
+          <ThemeButton class="btn-positive" left-icon="material-symbols:play-arrow" :disabled="busy" @click="startEvent">Start event now</ThemeButton>
+        </div>
+        <details v-if="actions?.length" class="my-2">
+          <summary>Recent requests</summary>
+          <ul>
+            <li v-for="a in actions" :key="a.id">{{ a.type }}: {{ a.status }}<template v-if="a.result"> ({{ a.result }})</template></li>
+          </ul>
+        </details>
 
-      <h3>Teams</h3>
-      <table class="w-full table-fixed border-neutral-900">
-        <thead class="stripes text-primary">
-          <tr>
-            <th class="w-1/12 min-w-fit">Team</th>
-            <th class="w-1/12 min-w-fit">Points</th>
-            <th class="w-1/12 min-w-fit">Members</th>
-            <th class="w-full min-w-fit text-end">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="t in data.teams" :key="t.id">
-            <td><span :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}</td>
-            <td>{{ t.points }}</td>
-            <td>{{ t.members }}</td>
-            <td>
-              <div class="flex justify-end gap-2">
-                <TeamForm :guild-id="guildId" :competition-id="comp.id" :team="t" @saved="saved('Team saved.')" />
-                <button v-if="!t.members && !t.points" type="button" :disabled="busy" @click="removeTeam(t.id)" class="btn-negative">Remove</button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <TeamForm :guild-id="guildId" :competition-id="comp.id" @saved="saved('Team added.')" />
+        <h3>Teams</h3>
+        <div class="overflow-x-auto my-2">
+        <table class="w-full">
+          <thead>
+            <tr>
+              <th class="w-1/12 min-w-fit">Team</th>
+              <th class="w-1/12 min-w-fit">Points</th>
+              <th class="w-1/12 min-w-fit">Members</th>
+              <th class="w-full min-w-fit text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in data.teams" :key="t.id">
+              <td><span :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}</td>
+              <td>{{ t.points }}</td>
+              <td>{{ t.members }}</td>
+              <td>
+                <div class="flex justify-end gap-2">
+                  <TeamForm :guild-id="guildId" :competition-id="comp.id" :team="t" @saved="saved('Team saved.')" />
+                  <ThemeButton v-if="!t.members && !t.points" class="btn-negative" left-icon="material-symbols:delete" :disabled="busy" @click="removeTeam(t.id)">Remove</ThemeButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+        <TeamForm :guild-id="guildId" :competition-id="comp.id" @saved="saved('Team added.')" />
 
-      <h3>Top players</h3>
-      <ol><li v-for="p in data.players" :key="`${p.userId}-${p.teamId}`">{{ p.displayName }}: {{ p.points }}</li></ol>
+        <h3>Top players</h3>
+        <ol><li v-for="p in data.players" :key="`${p.userId}-${p.teamId}`">{{ p.displayName }}: {{ p.points }}</li></ol>
 
-      <h3>End</h3>
-      <button type="button" :disabled="busy" @click="end" class="btn-negative">End competition</button>
-    </template>
+        <h3>End</h3>
+        <ThemeButton class="btn-negative" left-icon="material-symbols:flag" :disabled="busy" @click="end">End competition</ThemeButton>
+      </template>
+    </div>
   </section>
 </template>
