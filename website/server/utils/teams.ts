@@ -152,6 +152,7 @@ export interface Award {
   reason: string;
   source: string;
   givenBy?: string | null;
+  createdAt?: Date;
 }
 
 /** Writes ledger entries and pushes the new scores to live overlays and pages. */
@@ -230,7 +231,8 @@ export async function quickStats(db: DB, competitionId: number) {
     .select({ teamId: schema.pointLedger.teamId, amount: schema.pointLedger.amount })
     .from(schema.pointLedger)
     .where(eq(schema.pointLedger.competitionId, competitionId))
-    .orderBy(schema.pointLedger.id);
+    // By time first, so backdated awards replay where they happened.
+    .orderBy(schema.pointLedger.createdAt, schema.pointLedger.id);
 
   // Replay the ledger in order, counting each time a different team takes the lead.
   const totals = new Map<number, number>();

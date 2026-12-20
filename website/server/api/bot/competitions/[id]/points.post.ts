@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
 
 interface PointsBody {
-  /** Give to a team directly, or to a player (credited to their current team). */
   teamId?: number;
   user?: unknown;
   amount: number;
   reason?: string;
   by?: string;
+  at?: number;
 }
 
 /** Manual awards and deductions from /points. */
@@ -22,7 +22,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Amount must be a whole number other than 0' });
   }
 
-  // A player overrides any team given: points go to the team they are on.
+  let createdAt: Date | undefined;
+  if (body.at !== undefined && body.at !== null) {
+    createdAt = new Date(Number(body.at));
+    if (Number.isNaN(createdAt.getTime())) throw createError({ statusCode: 400, message: 'That date is not valid' });
+    // A minute of slack for clock drift between the bot and the site.
+    if (createdAt.getTime() > Date.now() + 60_000) {
+      throw createError({ statusCode: 400, message: 'The date cannot be in the future' });
+    }
+  }
+
   let teamId = body.teamId ? Number(body.teamId) : undefined;
   let userId: string | null = null;
   if (body.user) {
@@ -44,8 +53,11 @@ export default defineEventHandler(async (event) => {
   const reason = body.reason?.trim() || defaultReason;
   const givenBy = body.by ?? null;
 
-  await awardPoints(event, db, id, [{ teamId, userId, amount, reason, source: 'admin', givenBy }]);
-  await audit(db, body.by ?? 'bot', 'points.give', competition.guildId, { competitionId: id, teamId, userId, amount, reason });
+  await awardPoints(event, db, id, [{ teamId, userId, amount, reason, source: 'admin', givenBy, createdAt }]);
+  await audit(db, body.by ?? 'bot', 'points.give', competition.guildId, {
+    competitionId: id, teamId, userId, amount, reason,
+    ...(createdAt ? { backdatedTo: createdAt.toISOString() } : {}),
+  });
 
   const standings = await teamStandings(event, db, id);
   return { team: standings.find((t) => t.id === teamId) };
