@@ -38,6 +38,7 @@ watch(guildId, (id) => {
             {{ user?.displayName }}
         </NuxtLink>
         <button v-if="loggedIn" type="button" @click="signOut" class="btn-text">Sign out</button>
+        <NuxtLink v-else to="/" class="btn-text">Sign In</NuxtLink>
       </div>
     </nav>
     <nav :class="guildId ? 'flex' : 'hidden has-[#nav-sub:not(:empty)]:flex'" class="flex-col md:flex-row items-center md:px-4 py-2 md:h-8 gap-2 flex-wrap sm:flex-nowrap bg-neutral-900 text-base">

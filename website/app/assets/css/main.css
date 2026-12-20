@@ -31,7 +31,7 @@ input[type="checkbox"] {
 }
 
 table {
-  @apply table-fixed border border-neutral-900;
+  @apply border border-neutral-900;
   thead {
     @apply stripes text-primary;
     tr {

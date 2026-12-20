@@ -81,6 +81,7 @@ export async function topContributors(db: DB, competitionId: number, limit = 10)
       discordId: schema.users.discordId,
       teamId: schema.pointLedger.teamId,
       points: sql<number>`sum(${schema.pointLedger.amount})`,
+      avatar: schema.users.avatar,
     })
     .from(schema.pointLedger)
     .innerJoin(schema.users, eq(schema.users.id, schema.pointLedger.userId))

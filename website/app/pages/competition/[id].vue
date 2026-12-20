@@ -39,16 +39,16 @@ function ordinal_suffix_of(i: number) {
 
 <template>
   <h1 v-if="data">{{ data.competition.name }}</h1>
-  <section class="page-centered grid grid-cols-1 sm:grid-cols-2 gap-x-12 justify-between">
-    <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
+  <section class="page-centered main-grid gap-x-12 justify-between">
+    <p v-if="error" role="alert">{{ error.statumdessage || error.message }}</p>
 
     <template v-if="data">
-      <div class="flex flex-col w-full items-center sm:col-span-full">
+      <div class="flex flex-col w-full items-center md:col-span-full">
         <h2>Points over time</h2>
         <PointsGraph v-if="graph" :teams="teams" :graph="graph" class="w-full max-h-[800px] bg-neutral-900 text-white py-2 pl-4"/>
       </div>
 
-      <div class="flex flex-col sm:col-1 sm:row-2">
+      <div class="flex flex-col md:col-1 md:row-2">
         <h2>Standings</h2>
         <table class="w-full">
           <thead>
@@ -62,7 +62,7 @@ function ordinal_suffix_of(i: number) {
           <tr v-for="(t, i) in teams" :key="t.id">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
-              <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24" class="inline">
+              <img v-if="t.imagemdall" :src="t.imagemdall" alt="" width="24" height="24" class="inline">
               <span v-else :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}
             </td>
             <td>{{ t.points }}</td>
@@ -71,7 +71,7 @@ function ordinal_suffix_of(i: number) {
         </table>
       </div>
 
-      <div class="flex flex-col sm:col-2 sm:row-2 sm:row-span-3">
+      <div class="flex flex-col md:col-2 md:row-2 md:row-span-3">
         <h2>Top players</h2>
         <table class="w-full">
           <thead>
@@ -87,7 +87,10 @@ function ordinal_suffix_of(i: number) {
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>{{ teamName(p.teamId) }}</td>
             <td>
-              <NuxtLink :to="`/profile/${p.userId}`">{{ p.displayName }}</NuxtLink>
+              <NuxtLink :to="`/profile/${p.userId}`" class="flex gap-2 items-center">
+                <img v-if="p.avatar" :src="p.avatar" :alt="p.displayName" class="w-6 aspect-square">
+                {{ p.displayName }}
+              </NuxtLink>
             </td>
             <td>{{ p.points }}</td>
           </tr>
@@ -95,7 +98,7 @@ function ordinal_suffix_of(i: number) {
         </table>
       </div>
 
-      <div class="flex flex-col sm:col-1 sm:row-3">
+      <div class="flex flex-col md:col-1 md:row-3">
         <h2>Quick stats</h2>
         <ul>
           <li>Lead changes: {{ data.stats.leadChanges }}</li>
@@ -107,3 +110,15 @@ function ordinal_suffix_of(i: number) {
     </template>
   </section>
 </template>
+
+<style>
+.main-grid {
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: repeat(4, auto);
+
+  @media (width >= 48rem) {
+    grid-template-columns: 35fr 65fr;
+  }
+}
+</style>

@@ -3,8 +3,8 @@ import ThemeButton from "~/components/generic/ThemeButton.vue";
 
 const { loggedIn, user, clear } = useUserSession();
 onMounted(async () => {
-  if (loggedIn) {
-    navigateTo('/profile/' + user?.value.id)
+  if (loggedIn && user.value) {
+    navigateTo('/profile/' + user.value.id)
   }
 })
 const route = useRoute();
