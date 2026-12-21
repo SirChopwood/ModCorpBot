@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** A user's points over time beside their team's average per member, drawn with PointsGraph. */
+/** A user's points over time beside their team's average per member and total, drawn with PointsGraph. */
 const props = withDefaults(defineProps<{
   competitionId: number;
   userId: string;
@@ -12,13 +12,16 @@ const props = withDefaults(defineProps<{
 
 const USER_SERIES = 1;
 const AVERAGE_SERIES = 2;
+const TOTAL_SERIES = 3;
+const USER_COLOUR = 0xffffff;
 const AVERAGE_COLOUR = 0xa3a3a3;
 
 const { data } = await useFetch(() => `/api/public/competitions/${props.competitionId}/users/${props.userId}/graph`);
 
 const teams = computed(() => data.value ? [
-  { id: USER_SERIES, name: props.name, colour: data.value.team.colour },
+  { id: USER_SERIES, name: props.name, colour: USER_COLOUR },
   { id: AVERAGE_SERIES, name: `${data.value.team.name} average`, colour: AVERAGE_COLOUR },
+  { id: TOTAL_SERIES, name: `${data.value.team.name} total`, colour: data.value.team.colour },
 ] : []);
 
 const graph = computed(() => data.value ? {
@@ -26,6 +29,7 @@ const graph = computed(() => data.value ? {
   series: [
     { teamId: USER_SERIES, points: data.value.user },
     { teamId: AVERAGE_SERIES, points: data.value.teamAverage },
+    { teamId: TOTAL_SERIES, points: data.value.teamTotal },
   ],
 } : null);
 </script>

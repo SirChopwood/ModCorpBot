@@ -104,8 +104,8 @@ if (data.value) {
               <NuxtLink :to="`/competition/${c.competitionId}`" class="flex gap-2">
                 <template v-if="c.team">
                   <img v-if="c.team.imageSmall" :src="c.team.imageSmall" alt="" width="24" height="24" class="inline">
-                  <span v-else :style="{ color: hexColour(c.team.colour) }">■</span>
-                  <span :style="{ color: hexColour(c.team.colour) }">{{ c.team.name }}</span>
+                  <span v-else :style="{ color: ensureContrast(hexColour(c.team.colour)) }">■</span>
+                  <span :style="{ color: ensureContrast(hexColour(c.team.colour)) }">{{ c.team.name }}</span>
                 </template>
                 <span>({{ c.name }})</span>
                 <span>- {{ c.points }} points</span>

@@ -88,8 +88,8 @@ if (data.value) {
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td class="flex gap-2">
               <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24" class="inline">
-              <span v-else :style="{ color: hexColour(t.colour) }">■</span>
-              <span :style="{ color: hexColour(t.colour) }">{{ t.name }}</span>
+              <span v-else :style="{ color: ensureContrast(hexColour(t.colour)) }">■</span>
+              <span :style="{ color: ensureContrast(hexColour(t.colour)) }">{{ t.name }}</span>
             </td>
             <td>{{ t.points }}</td>
           </tr>
@@ -113,8 +113,8 @@ if (data.value) {
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td class="flex gap-2">
               <img v-if="teamFor(p.teamId)?.imageSmall" :src="teamFor(p.teamId)!.imageSmall!" alt="" width="24" height="24" class="inline">
-              <span v-else :style="{ color: hexColour(teamFor(p.teamId)?.colour ?? 0) }">■</span>
-              <span :style="{ color: hexColour(teamFor(p.teamId)?.colour ?? 0) }">{{ teamName(p.teamId) }}</span>
+              <span v-else :style="{ color: ensureContrast(hexColour(teamFor(p.teamId)?.colour ?? 0)) }">■</span>
+              <span :style="{ color: ensureContrast(hexColour(teamFor(p.teamId)?.colour ?? 0)) }">{{ teamName(p.teamId) }}</span>
             </td>
             <td>
               <NuxtLink :to="`/profile/${p.userId}`" class="flex gap-2 items-center">
