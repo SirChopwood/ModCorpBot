@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { ScoringMode } from '../database/schema';
 
 /** Public URL for an uploaded file, or null. Discord needs absolute URLs for thumbnails. */
@@ -209,6 +209,63 @@ export async function pointsGraph(db: DB, competitionId: number, bucketMinutes =
   });
 
   return { bucketMinutes, buckets: buckets.map((b) => b * 1000), series };
+}
+
+/**
+ * A user's running points total beside their team's average per member, for the same time buckets
+ * as pointsGraph. The average counts only points earned by members, shared over the current member count.
+ * Returns null when the user is not on a team in this competition.
+ */
+export async function userVsTeamGraph(db: DB, competitionId: number, userId: string, bucketMinutes = 15) {
+  const member = await membership(db, competitionId, userId);
+  if (!member) return null;
+
+  const team = await db.query.teams.findFirst({ where: eq(schema.teams.id, member.teamId) });
+  if (!team) return null;
+
+  const [count] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(schema.teamMembers)
+    .where(eq(schema.teamMembers.teamId, team.id));
+  const members = Math.max(1, Number(count?.n ?? 1));
+
+  const bucketSecs = bucketMinutes * 60;
+
+  // `1` refers to the first selected column, the bucket.
+  const rows = await db
+    .select({
+      bucket: sql<number>`(${schema.pointLedger.createdAt} / ${bucketSecs}) * ${bucketSecs}`,
+      team: sql<number>`sum(${schema.pointLedger.amount})`,
+      user: sql<number>`sum(case when ${schema.pointLedger.userId} = ${userId} then ${schema.pointLedger.amount} else 0 end)`,
+    })
+    .from(schema.pointLedger)
+    .where(and(
+      eq(schema.pointLedger.competitionId, competitionId),
+      eq(schema.pointLedger.teamId, team.id),
+      isNotNull(schema.pointLedger.userId),
+    ))
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+
+  let userTotal = 0;
+  let teamTotal = 0;
+  const user: number[] = [];
+  const teamAverage: number[] = [];
+
+  for (const row of rows) {
+    userTotal += Number(row.user);
+    teamTotal += Number(row.team);
+    user.push(userTotal);
+    teamAverage.push(Math.round((teamTotal / members) * 10) / 10);
+  }
+
+  return {
+    bucketMinutes,
+    buckets: rows.map((r) => Number(r.bucket) * 1000),
+    team: { id: team.id, name: team.name, colour: team.colour, members },
+    user,
+    teamAverage,
+  };
 }
 
 /** Quick figures for the competition page: points in the last hour and lead changes. */

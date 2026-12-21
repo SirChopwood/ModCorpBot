@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const id = useRoute().params.id as string;
+const { loggedIn, user } = useUserSession();
 
 const { data, error, refresh } = await useFetch(`/api/public/competitions/${id}`);
 
@@ -127,7 +128,16 @@ if (data.value) {
         </table>
       </div>
 
-      <div class="flex flex-col md:col-1 md:row-3">
+      <UserPointsGraph
+          v-if="loggedIn && user"
+          :competition-id="data.competition.id"
+          :user-id="user.id"
+          :name="user.displayName"
+          title="Your points vs team average"
+          class="md:col-1 md:row-3"
+      />
+
+      <div class="flex flex-col md:col-1 md:row-4">
         <h2>Quick stats</h2>
         <ul>
           <li>Lead changes: {{ data.stats.leadChanges }}</li>

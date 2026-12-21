@@ -110,6 +110,16 @@ if (data.value) {
                 <span>({{ c.name }})</span>
                 <span>- {{ c.points }} points</span>
               </NuxtLink>
+              <UserPointsGraph
+                v-if="c.status === 'active'"
+                :competition-id="c.competitionId"
+                :user-id="data.user.id"
+                :name="data.user.displayName"
+                title="Points vs team average"
+                heading="h4"
+                :height="150"
+                class="mt-2 mb-4"
+              />
           </li>
         </ul>
 
