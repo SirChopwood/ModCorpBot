@@ -138,6 +138,11 @@ function totalPasses(raidRun: RaidRun) {
 function when(at: string | Date | null) {
   return at ? new Date(at).toLocaleString() : '';
 }
+
+useSeoMeta({
+  title: 'Raids - ModCorp',
+  ogTitle: 'Raids - ModCorp',
+});
 </script>
 
 <template>

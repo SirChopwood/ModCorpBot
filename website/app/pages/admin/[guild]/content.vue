@@ -41,6 +41,11 @@ const runNow = (id: number) => run(
   () => $fetch(`/api/admin/guilds/${guildId}/actions`, { method: 'POST', body: { type: 'teams.event', payload: { contentId: id } } }),
   'Sent to the bot. The event starts in Discord within a few seconds.',
 );
+
+useSeoMeta({
+  title: 'Event content - ModCorp',
+  ogTitle: 'Event content - ModCorp',
+});
 </script>
 
 <template>

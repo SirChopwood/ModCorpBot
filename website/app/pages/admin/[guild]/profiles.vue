@@ -4,6 +4,11 @@ import RewardImport from '~/components/modals/RewardImport.vue';
 definePageMeta({ middleware: 'auth' });
 
 const guildId = useRoute().params.guild as string;
+
+useSeoMeta({
+  title: 'Achievements and items - ModCorp',
+  ogTitle: 'Achievements and items - ModCorp',
+});
 </script>
 
 <template>

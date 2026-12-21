@@ -10,6 +10,11 @@ onMounted(async () => {
 const route = useRoute();
 
 const loginFailed = computed(() => route.query.login === 'failed');
+
+useSeoMeta({
+  title: 'Home - ModCorp',
+  ogTitle: 'Home - ModCorp',
+});
 </script>
 
 <template>

@@ -26,6 +26,9 @@ const setPack = (pack: string) => run(
   () => $fetch(`/api/admin/guilds/${guildId}/text-pack`, { method: 'PUT', body: { pack: pack || null } }),
   'Text pack updated.',
 );
+
+const pageTitle = () => `${data.value?.guild.name ?? 'Server'} - ModCorp Server Settings`;
+useSeoMeta({ title: pageTitle, ogTitle: pageTitle });
 </script>
 
 <template>

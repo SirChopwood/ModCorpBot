@@ -49,6 +49,9 @@ const remove = (userId: string) => call(
 const setMode = (mode: string) => call(
   () => $fetch(`/api/groups/${id}`, { method: 'PATCH', body: { mode } }),
 );
+
+const pageTitle = () => `${data.value?.group.name ?? 'User group'} - ModCorp`;
+useSeoMeta({ title: pageTitle, ogTitle: pageTitle });
 </script>
 
 <template>

@@ -32,6 +32,11 @@ const revoke = (id: number) => run(
   () => $fetch(`/api/admin/guilds/${guildId}/permissions/${id}`, { method: 'DELETE' }),
   'Removed.',
 );
+
+useSeoMeta({
+  title: 'Permissions - ModCorp',
+  ogTitle: 'Permissions - ModCorp',
+});
 </script>
 
 <template>

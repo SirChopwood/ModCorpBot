@@ -47,6 +47,11 @@ const queue = (type: string, payload: Record<string, unknown> = {}) => run(
 );
 
 const startEvent = () => queue('teams.event', eventType.value ? { type: eventType.value } : {});
+
+useSeoMeta({
+  title: 'Teams - ModCorp',
+  ogTitle: 'Teams - ModCorp',
+});
 </script>
 
 <template>

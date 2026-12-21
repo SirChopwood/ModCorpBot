@@ -19,7 +19,8 @@ const { message, busy, run } = useAction();
 /** A deep copy to edit, so nothing changes on the server until Save. */
 const raid = ref(saved.value ? structuredClone(toRaw(saved.value)) : null);
 
-useHead({ title: () => (raid.value ? `Edit ${raid.value.name}` : 'Raid') });
+const pageTitle = () => `${raid.value ? `Edit ${raid.value.name}` : 'Raid'} - ModCorp`;
+useSeoMeta({ title: pageTitle, ogTitle: pageTitle });
 
 /** Discord select menus allow 25 options. */
 const MAX_OPTIONS = 25;

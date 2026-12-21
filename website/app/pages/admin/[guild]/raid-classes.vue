@@ -44,6 +44,11 @@ function restoreDefaults() {
     'Default classes restored.',
   );
 }
+
+useSeoMeta({
+  title: 'Raid classes - ModCorp',
+  ogTitle: 'Raid classes - ModCorp',
+});
 </script>
 
 <template>

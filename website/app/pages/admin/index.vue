@@ -2,6 +2,11 @@
 definePageMeta({ middleware: 'auth' });
 
 const { data: guilds, error } = await useFetch('/api/admin/guilds');
+
+useSeoMeta({
+  title: 'Servers - ModCorp',
+  ogTitle: 'Servers - ModCorp',
+});
 </script>
 
 <template>

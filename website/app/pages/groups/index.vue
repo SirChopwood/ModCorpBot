@@ -13,6 +13,11 @@ async function create(draft: typeof blank) {
   const group = await $fetch('/api/groups', { method: 'POST', body: draft });
   await navigateTo(`/groups/${group!.id}`);
 }
+
+useSeoMeta({
+  title: 'User groups - ModCorp',
+  ogTitle: 'User groups - ModCorp',
+});
 </script>
 
 <template>

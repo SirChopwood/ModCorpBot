@@ -19,6 +19,8 @@ useHead({ title: () => data.value?.competition.name ?? 'Competition' });
 
 const active = computed(() => data.value?.competition.status === 'active');
 
+const date = (at: string | number | Date) => new Date(at).toLocaleDateString();
+
 const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ?? '';
 
 function ordinal_suffix_of(i: number) {
@@ -35,12 +37,33 @@ function ordinal_suffix_of(i: number) {
   }
   return i + "th";
 }
+
+if (data.value) {
+  useSeoMeta({
+    title: `${data.value.competition.name} - ModCorp Overview`,
+    ogTitle: `${data.value.competition.name} - ModCorp Overview`,
+    description: `${ data.value.teams.length } Teams fighting for victory | Started: ${ date(data.value.competition.startsAt) }`,
+    ogDescription: `${ data.value.teams.length } Teams fighting for victory | Started: ${ date(data.value.competition.startsAt) }`,
+  })
+
+  defineOgImage('CompetitionGraph', {
+    competitionId: data.value.competition.id,
+    title: data.value.competition.name,
+  });
+} else {
+  useSeoMeta({
+    title: `Competition - ModCorp`,
+    ogTitle: `Competition - ModCorp`,
+    description: `Our records on this competition are incomplete...`,
+    ogDescription: `Our records on this competition are incomplete...`,
+  })
+}
 </script>
 
 <template>
   <h1 v-if="data">{{ data.competition.name }}</h1>
   <section class="page-centered main-grid gap-x-12 justify-between">
-    <p v-if="error" role="alert">{{ error.statumdessage || error.message }}</p>
+    <p v-if="error" role="alert">{{ error.statusMessage || error.message }}</p>
 
     <template v-if="data">
       <div class="flex flex-col w-full items-center md:col-span-full">
@@ -62,7 +85,7 @@ function ordinal_suffix_of(i: number) {
           <tr v-for="(t, i) in teams" :key="t.id">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
             <td>
-              <img v-if="t.imagemdall" :src="t.imagemdall" alt="" width="24" height="24" class="inline">
+              <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24" class="inline">
               <span v-else :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}
             </td>
             <td>{{ t.points }}</td>

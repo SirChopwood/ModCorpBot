@@ -24,6 +24,24 @@ const date = (at: string | number | Date) => new Date(at).toLocaleDateString();
 
 /** Icons are either an emoji or an image URL. */
 const isImage = (icon: string | null | undefined): icon is string => !!icon?.startsWith('http');
+
+if (data.value) {
+  useSeoMeta({
+    title: `${data.value.user.displayName} - ModCorp Profile`,
+    ogTitle: `${data.value.user.displayName} - ModCorp Profile`,
+    description: `Member since ${ date(data.value.user.since) } | Has responded to ${ data.value.eventsPlayed } events.`,
+    ogDescription: `Member since ${ date(data.value.user.since) } | Has responded to ${ data.value.eventsPlayed } events.`,
+    ogImage: data.value.user.avatar,
+    twitterCard: 'summary_large_image',
+  })
+} else {
+  useSeoMeta({
+    title: `Profile - ModCorp`,
+    ogTitle: `Profile - ModCorp`,
+    description: `Our records on this user are incomplete...`,
+    ogDescription: `Our records on this user are incomplete...`,
+  })
+}
 </script>
 
 <template>
@@ -36,11 +54,11 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
           Active Competition: {{ c.name }}
         </h1>
       </NuxtLink>
-      <div class="stripes !rounded-b-md text-center p-1">You currently have {{ c.points }} points</div>
+      <div class="stripes !rounded-b-md text-center p-1">You currently have {{ c.points }} points.</div>
     </template>
 
     <div v-if="data" class="page-centered flex flex-col sm:flex-row-reverse justify-between flex-nowrap">
-      <div class="flex flex-col justify-center items-center">
+      <div class="flex flex-col justify-center items-center mt-4">
         <div class="w-full sm:w-64 bg-neutral-900 p-2 rounded-t-md overflow-hidden">
           <img v-if="data.user.avatar" :src="data.user.avatar" alt="" class="w-full aspect-square mx-auto">
         </div>
@@ -76,8 +94,8 @@ const isImage = (icon: string | null | undefined): icon is string => !!icon?.sta
       </div>
       <div>
         <h2>Competitions</h2>
-        <p v-if="data.eventsPlayed">{{ data.eventsPlayed }} events played</p>
-        <p v-else>No events played yet.</p>
+        <p v-if="data.eventsPlayed">Has responded to {{ data.eventsPlayed }} events.</p>
+        <p v-else>Has not responded to any events yet...</p>
 
         <h3>Participation</h3>
         <p v-if="!data.competitions.length">No points yet.</p>

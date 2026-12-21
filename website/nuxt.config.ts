@@ -12,7 +12,12 @@ const devWranglerConfig = isDev ? writeDevWranglerConfig() : undefined;
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
-  modules: ['nuxt-auth-utils', 'nitro-cloudflare-dev', '@nuxt/image', '@nuxt/icon/module'],
+  modules: ['nuxt-auth-utils', 'nitro-cloudflare-dev', '@nuxt/image', '@nuxt/icon/module', 'nuxt-og-image'],
+
+  // Link preview images, drawn on request by Satori from components/OgImage/*.satori.vue.
+  ogImage: {
+    cacheMaxAgeSeconds: 60 * 5,
+  },
 
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },

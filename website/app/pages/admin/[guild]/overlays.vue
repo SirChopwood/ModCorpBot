@@ -30,6 +30,11 @@ async function copy(url: string) {
   await navigator.clipboard.writeText(url);
   message.value = 'Copied.';
 }
+
+useSeoMeta({
+  title: 'Overlay links - ModCorp',
+  ogTitle: 'Overlay links - ModCorp',
+});
 </script>
 
 <template>
