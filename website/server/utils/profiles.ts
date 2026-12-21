@@ -19,9 +19,18 @@ export async function buildProfile(event: H3Event, db: DB, user: typeof schema.u
       status: schema.competitions.status,
       guildId: schema.competitions.guildId,
       points: sql<number>`sum(${schema.pointLedger.amount})`,
+      teamName: schema.teams.name,
+      teamColour: schema.teams.colour,
+      teamImageSmall: schema.teams.imageSmall,
     })
     .from(schema.pointLedger)
     .innerJoin(schema.competitions, eq(schema.competitions.id, schema.pointLedger.competitionId))
+    // The team the user is in for that competition. Left joins, so points still show without one.
+    .leftJoin(schema.teamMembers, and(
+      eq(schema.teamMembers.competitionId, schema.competitions.id),
+      eq(schema.teamMembers.userId, user.id),
+    ))
+    .leftJoin(schema.teams, eq(schema.teams.id, schema.teamMembers.teamId))
     .where(eq(schema.pointLedger.userId, user.id))
     .groupBy(schema.competitions.id)
     .orderBy(desc(schema.competitions.id))
@@ -94,7 +103,15 @@ export async function buildProfile(event: H3Event, db: DB, user: typeof schema.u
       since: user.createdAt,
     },
     team,
-    competitions: competitionPoints.map((c) => ({ ...c, points: Number(c.points) })),
+    competitions: competitionPoints.map(({ teamName, teamColour, teamImageSmall, ...c }) => ({
+      ...c,
+      points: Number(c.points),
+      team: teamName === null ? null : {
+        name: teamName,
+        colour: teamColour ?? 0, // never null when the team exists; the left join only types it that way
+        imageSmall: uploadUrl(event, teamImageSmall),
+      },
+    })),
     achievements: achievements.map((a) => ({ ...a, icon: iconOrUrl(a.icon) })),
     items: items.map((i) => ({ ...i, icon: iconOrUrl(i.icon) })),
     eventsPlayed: Number(events?.n ?? 0),

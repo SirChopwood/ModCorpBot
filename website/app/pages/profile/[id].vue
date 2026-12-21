@@ -54,7 +54,7 @@ if (data.value) {
           Active Competition: {{ c.name }}
         </h1>
       </NuxtLink>
-      <div class="stripes !rounded-b-md text-center p-1">You currently have {{ c.points }} points.</div>
+      <div class="stripes !rounded-b-md text-center p-1">You have earned {{ c.points }} points {{c.team ? `for ${ c.team.name }` : ''}}.</div>
     </template>
 
     <div v-if="data" class="page-centered flex flex-col sm:flex-row-reverse justify-between flex-nowrap">
@@ -100,11 +100,16 @@ if (data.value) {
         <h3>Participation</h3>
         <p v-if="!data.competitions.length">No points yet.</p>
         <ul>
-          <li v-for="c in data.competitions" :key="c.competitionId">
-              <NuxtLink :to="`/competition/${c.competitionId}`">
-                {{ c.name }}
+          <li v-for="c in data.competitions" :key="c.competitionId" class="block">
+              <NuxtLink :to="`/competition/${c.competitionId}`" class="flex gap-2">
+                <template v-if="c.team">
+                  <img v-if="c.team.imageSmall" :src="c.team.imageSmall" alt="" width="24" height="24" class="inline">
+                  <span v-else :style="{ color: hexColour(c.team.colour) }">■</span>
+                  <span :style="{ color: hexColour(c.team.colour) }">{{ c.team.name }}</span>
+                </template>
+                <span>({{ c.name }})</span>
+                <span>- {{ c.points }} points</span>
               </NuxtLink>
-              <span>: {{ c.points }} points</span>
           </li>
         </ul>
 

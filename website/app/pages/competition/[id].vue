@@ -21,7 +21,8 @@ const active = computed(() => data.value?.competition.status === 'active');
 
 const date = (at: string | number | Date) => new Date(at).toLocaleDateString();
 
-const teamName = (tid: number) => teams.value.find((t) => t.id === tid)?.name ?? '';
+const teamFor = (tid: number) => teams.value.find((t) => t.id === tid);
+const teamName = (tid: number) => teamFor(tid)?.name ?? '';
 
 function ordinal_suffix_of(i: number) {
   let j = i % 10,
@@ -84,9 +85,10 @@ if (data.value) {
           <tbody>
           <tr v-for="(t, i) in teams" :key="t.id">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
-            <td>
+            <td class="flex gap-2">
               <img v-if="t.imageSmall" :src="t.imageSmall" alt="" width="24" height="24" class="inline">
-              <span v-else :style="{ color: hexColour(t.colour) }">■</span> {{ t.name }}
+              <span v-else :style="{ color: hexColour(t.colour) }">■</span>
+              <span :style="{ color: hexColour(t.colour) }">{{ t.name }}</span>
             </td>
             <td>{{ t.points }}</td>
           </tr>
@@ -108,7 +110,11 @@ if (data.value) {
           <tbody>
           <tr v-for="(p, i) in data.players" :key="`${p.userId}-${p.teamId}`">
             <td>{{ ordinal_suffix_of(i + 1) }}</td>
-            <td>{{ teamName(p.teamId) }}</td>
+            <td class="flex gap-2">
+              <img v-if="teamFor(p.teamId)?.imageSmall" :src="teamFor(p.teamId)!.imageSmall!" alt="" width="24" height="24" class="inline">
+              <span v-else :style="{ color: hexColour(teamFor(p.teamId)?.colour ?? 0) }">■</span>
+              <span :style="{ color: hexColour(teamFor(p.teamId)?.colour ?? 0) }">{{ teamName(p.teamId) }}</span>
+            </td>
             <td>
               <NuxtLink :to="`/profile/${p.userId}`" class="flex gap-2 items-center">
                 <img v-if="p.avatar" :src="p.avatar" :alt="p.displayName" class="w-6 aspect-square">
